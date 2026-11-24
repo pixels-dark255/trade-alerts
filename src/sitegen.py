@@ -144,11 +144,44 @@ def page(title: str, body: str, desc: str = "") -> str:
 <header class="nav"><div class="w">{brand_link()}
 <nav><a href="{SITE_URL}/alerts.html">All alerts</a><a href="{SITE_URL}/brief.html">Weekly brief</a><a href="{SITE_URL}/#pricing">Plans</a><a href="{SITE_URL}/#faq">FAQ</a>{tg_link}
 <a class="btn" href="{SITE_URL}/#signup">Free trial</a></nav></div></header>
-<main class="w" id="main" tabindex="-1">{body}</main>
+<main class="w" id="main" tabindex="-1">{body}</main>{tracker()}
 <footer><div class="w"><div>{brand_link()}
 <p>Summaries are AI-generated from official notices for information only. Always verify with the official text. Not legal advice.</p>
 <p>{business_line()}</p></div>
 <div>{footer_links()}</div></div></footer></body></html>"""
+
+
+def tracker() -> str:
+    """Privacy-friendly visit counter (v23). No cookies, no IP, no fingerprint, nothing that follows a person across days.
+    Sends: page path, referring site (domain only), utm_source / ?ref= code, device type, browser, OS, language, time zone,
+    and (v24) how far the page was scrolled, which sections came into view (plans, sign-up form, FAQ), whether a form was
+    started, an FAQ opened, and whether the visitor stayed 30 s / 2 min. Country is added by the database from its network.
+    A random visit ID lives only in this tab's sessionStorage. Skipped for bots, Do Not Track, Global Privacy Control
+    and anyone who opted out on the Cookie Policy page."""
+    cfg = json.dumps({"url": os.getenv("SUPABASE_URL", ""), "key": os.getenv("SUPABASE_ANON_KEY", "")})
+    return rf"""<script>(function(){{const C={cfg};const n=navigator,ua=n.userAgent||'';
+let off=!C.url||!C.key||n.webdriver||n.doNotTrack==='1'||n.globalPrivacyControl===true||/bot|crawl|spider|slurp|headless|lighthouse|preview/i.test(ua);
+try{{if(localStorage.getItem('sl_nocount')==='1')off=true;}}catch(_){{}}
+let id,first=false;try{{id=sessionStorage.getItem('sl_v');if(!id){{id=Math.random().toString(36).slice(2,12)+Date.now().toString(36).slice(-4);sessionStorage.setItem('sl_v',id);first=true;}}}}catch(_){{id=Math.random().toString(36).slice(2,14);first=true;}}
+const dev=/iPad|Tablet/i.test(ua)?'tablet':/Mobi|Android/i.test(ua)?'mobile':'desktop';
+const br=/Edg\//.test(ua)?'Edge':/OPR\/|Opera/.test(ua)?'Opera':/SamsungBrowser/.test(ua)?'Samsung':/Firefox\//.test(ua)?'Firefox':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':'Other';
+const os=/Windows/.test(ua)?'Windows':/Android/.test(ua)?'Android':/iPhone|iPad|iPod/.test(ua)?'iOS':/Mac OS X/.test(ua)?'macOS':/Linux/.test(ua)?'Linux':'Other';
+let ref='';try{{if(document.referrer){{const h=new URL(document.referrer).hostname.replace(/^www\./,'');if(h!==location.hostname)ref=h.slice(0,100);}}}}catch(_){{}}
+const q=new URLSearchParams(location.search),utm=(q.get('utm_source')||q.get('ref')||'').replace(/[^\w.-]/g,'').slice(0,60);
+let tz='';try{{tz=Intl.DateTimeFormat().resolvedOptions().timeZone.slice(0,40);}}catch(_){{}}
+function send(ev){{if(off)return;const b={{visit:id,event:ev,path:location.pathname.slice(0,200),ref:ref,utm:utm,device:dev,browser:br,os:os,
+lang:(n.language||'').slice(0,10),tz:tz,first:ev==='view'&&first}};
+try{{fetch(C.url+'/rest/v1/site_visits',{{method:'POST',keepalive:true,headers:{{apikey:C.key,Authorization:'Bearer '+C.key,'Content-Type':'application/json',Prefer:'return=minimal'}},body:JSON.stringify(b)}}).catch(()=>{{}});}}catch(_){{}}}}
+window.slTrack=send;send('view');
+document.addEventListener('click',e=>{{const a=e.target.closest&&e.target.closest('a[href]');if(a&&/rzp\.io|razorpay/.test(a.href))send('pay_click');}},true);
+const seen=new Set();function mark(ev){{if(seen.has(ev))return;seen.add(ev);send(ev);}}
+let tick=false;addEventListener('scroll',()=>{{if(tick)return;tick=true;requestAnimationFrame(()=>{{tick=false;const h=document.documentElement,
+p=(scrollY+innerHeight)/Math.max(h.scrollHeight,1)*100;[25,50,75,100].forEach(t=>{{if(p>=t-1)mark('scroll_'+t);}});}});}},{{passive:true}});
+if('IntersectionObserver' in window){{const io=new IntersectionObserver(es=>es.forEach(x=>{{if(x.isIntersecting){{mark('saw_'+x.target.id);io.unobserve(x.target);}}}}),{{threshold:0.3}});
+['pricing','signup','faq'].forEach(i=>{{const el=document.getElementById(i);if(el)io.observe(el);}});}}
+document.addEventListener('focusin',e=>{{if(e.target.closest&&e.target.closest('form'))mark('form_start');}});
+document.addEventListener('toggle',e=>{{if(e.target.open&&e.target.matches&&e.target.matches('details.faq'))mark('faq_open');}},true);
+setTimeout(()=>mark('time_30s'),30000);setTimeout(()=>mark('time_2m'),120000);}})();</script>"""
 
 
 def csp() -> str:
@@ -252,7 +285,7 @@ sectors:d.get('sector')?[d.get('sector')]:[]}};
 try{{const r=await fetch(C.url+'/rest/v1/subscribers',{{method:'POST',headers:{{apikey:C.key,Authorization:'Bearer '+C.key,
 'Content-Type':'application/json',Prefer:'return=minimal'}},body:JSON.stringify(body)}});
 m.textContent=(r.ok||r.status===409)?'Done. Your 14-day free trial has started. Within 24 hours you get a welcome email with the recent DGFT notices for your products. (If this email was already subscribed, nothing changes.)':'Something went wrong. Please try again.';
-if(r.ok||r.status===409){{ev.target.reset();window.__resetPicked();}}}}catch(_){{m.textContent='Network error — try again.'}}}};</script>"""
+if(r.ok||r.status===409){{ev.target.reset();window.__resetPicked();window.slTrack&&window.slTrack('signup');}}}}catch(_){{m.textContent='Network error — try again.'}}}};</script>"""
 
 
 def _inr(n: int) -> str:

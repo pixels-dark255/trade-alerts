@@ -50,12 +50,14 @@ description, only to contact you about that pilot.</li>
 <li><b>Requests about your data</b> (the "Your data" page): your email and your request, only to act on it.</li>
 <li><b>Emails you send us:</b> kept in our mailbox to reply and keep a record of our conversation.</li>
 <li><b>Business outreach:</b> we may email businesses using contact details that the business itself publishes (for
-example on its website or an association directory). We send at most three short emails and stop at once if you reply "no";
+example on its website or an association directory). Links in these emails may carry a short code so we can see whether
+the email led to a visit to our website (see the Cookie Policy). We send at most three short emails and stop at once if you reply "no";
 we then keep only your address on a do-not-contact list so we never email you again.</li>
 </ul>
 <p>We do <b>not</b> collect more than this, we do not sell or rent personal data, we do not use it for advertising, and we do
-not build profiles. The website sets <b>no cookies</b> and uses <b>no analytics or tracking</b> (see the
-<a href="cookies.html">Cookie Policy</a>).</p>
+not build profiles. The website sets <b>no cookies</b> and uses no third-party analytics or tracking. We count visits
+ourselves in an anonymous way (page, referring website, device type, browser, language, time zone; never your IP address or
+anything that identifies you), as explained in the <a href="cookies.html">Cookie Policy</a>.</p>
 <h2>Who processes it for us</h2>
 <p>We use these service providers, only to run the service: Supabase (database), Resend (sending alert emails),
 Google (Gmail, our mailbox), GitHub (website hosting; GitHub keeps standard server logs such as IP addresses),
@@ -120,15 +122,35 @@ you paid for. Plans do not renew automatically, so you will never be charged aga
 <p>This is a digital service; nothing is shipped.</p>"""
 
     cookies = f"""<h1>Cookie Policy</h1>{upd}
-<p><b>This website does not use cookies</b>, local storage for tracking, analytics, advertising pixels or any third-party
-tracking scripts. Fonts and images are served from our own site. That is why there is no cookie banner: there is nothing
-to accept or refuse.</p>
+<p><b>This website does not use cookies</b>, advertising pixels or any third-party tracking scripts. Fonts and images are
+served from our own site. That is why there is no cookie banner.</p>
+<h2>Anonymous visit counting</h2>
+<p>To know how many people visit and which pages help, each page sends our own database: the page address (without anything
+after "?"), the website you came from (domain only, e.g. google.com), a campaign tag if the link had one, device type
+(mobile/desktop/tablet), browser and operating system name, browser language and time zone. To learn which parts of the
+site help, it also notes how far you scroll (25/50/75/100%), whether the plans, sign-up form or FAQ came into view, whether
+you started filling a form or opened a question, and whether you stayed 30 seconds or 2 minutes. Our database provider adds
+the <b>country</b> your connection comes from. We do <b>not</b> store your IP address, what you type before you submit, or
+anything that identifies you, and we do not use cookies or fingerprinting.</p>
+<p><b>Links in our emails.</b> A link in an email we sent you may end in a short code (for example <code>?ref=L055</code>).
+It tells us which of our emails led to a visit, so we know whether to follow up or stop writing. We use it for nothing else.</p>
+<p>To count pages within one visit, your browser keeps a random number in <i>session storage</i> for this tab only. It is
+deleted when you close the tab, is never linked to your email or name, and cannot recognise you on a later day. Raw visit
+rows are deleted after 90 days.</p>
+<p>We do not count visits from browsers that send <b>Do Not Track</b> or <b>Global Privacy Control</b>, or from automated
+browsers. You can also switch it off for this browser here:</p>
+<p><button class="btn ghost" type="button" id="nocount">Don't count my visits</button>
+<span id="nocount-msg" class="m" role="status" aria-live="polite"></span></p>
+<script>(function(){{const b=document.getElementById('nocount'),m=document.getElementById('nocount-msg');
+function show(){{let off=false;try{{off=localStorage.getItem('sl_nocount')==='1';}}catch(_){{}}
+b.textContent=off?'Count my visits again':"Don't count my visits";m.textContent=off?'Your visits are not counted in this browser.':'';}}
+b.onclick=()=>{{try{{if(localStorage.getItem('sl_nocount')==='1')localStorage.removeItem('sl_nocount');else localStorage.setItem('sl_nocount','1');}}catch(_){{}}show();}};show();}})();</script>
 <p>When you submit a form (alert sign-up, pilot interest, data request), the information goes directly to our database over
 an encrypted connection; no cookie is set.</p>
 <p>Links to other sites (Razorpay for payments, Telegram, Google Calendar, government websites) take you to services with
 their own cookie and privacy policies.</p>
-<p>If we ever add analytics or other cookies, we will update this page first and ask for your consent where the law
-requires it. Questions: {mail}.</p>"""
+<p>If we ever add cookies or third-party analytics, we will update this page first and ask for your consent where the
+law requires it. Questions: {mail}.</p>"""
 
     lines = [f"<p><b>Business:</b> {c['company']}{(' (proprietor: ' + c['owner'] + ')') if c['owner'] else ''}</p>",
              f"<p><b>Address:</b> {c['address']}</p>", f"<p><b>Email:</b> {mail}</p>"]

@@ -164,11 +164,19 @@ def publish(sectors, db, now, report, errors) -> int:
 
     # 5. Rebuild SEO site
     try:
+        since0 = (now - timedelta(hours=26)).isoformat()
         report.append(f"site pages: {sitegen.build(db.all_notices(), sectors)}")
         import pilots
         report.append(f"pilot pages: {len(pilots.build('public'))}")
         import extras
         report.append(f"extra pages: {len(extras.build('public'))}")
+        import ig
+        report.append(f"instagram page: {len(ig.build('public', db.all_notices()))}")
+        r = db.c.get("/subscribers", params={"select": "email,products,hs_prefixes", "source": "eq.ig", "created_at": f"gte.{since0}"})
+        if r.status_code == 200:
+            for x in r.json():
+                report.append(f"NEW SIGN-UP from Instagram: {x['email']} sells \"{x.get('products') or ''}\""
+                              + ("" if x.get("hs_prefixes") else " (NO HS codes matched: add them by hand in Supabase)"))
         since = (now - timedelta(hours=26)).isoformat()
         r = db.c.get("/pilot_interest", params={"select": "offer,name,company,email,phone,details", "created_at": f"gte.{since}"})
         if r.status_code == 200:
@@ -180,6 +188,10 @@ def publish(sectors, db, now, report, errors) -> int:
             for x in r.json():
                 errors.append(f"DATA REQUEST to handle within 30 days ({x['kind']}): {x['email']} - {x.get('details') or ''} "
                               f"(received {str(x['created_at'])[:10]}; mark done_at in Supabase when finished)")
+        try:
+            report.extend(traffic_lines(db, now))
+        except Exception as ex:
+            errors.append(f"traffic report: {ex!r}")
         # retention (privacy policy): unsubscribed > 90 days, pilot interest and data requests > 12 months
         cut90 = (now - timedelta(days=90)).isoformat()
         cut365 = (now - timedelta(days=365)).isoformat()
@@ -187,9 +199,95 @@ def publish(sectors, db, now, report, errors) -> int:
             db.c.delete("/subscribers", params={"status": "eq.unsubscribed", "unsubscribed_at": f"lt.{cut90}"})
             db.c.delete("/pilot_interest", params={"created_at": f"lt.{cut365}"})
             db.c.delete("/data_requests", params={"created_at": f"lt.{cut365}"})
+            db.c.delete("/site_visits", params={"created_at": f"lt.{cut90}"})
     except Exception as ex:
         errors.append(f"site build: {ex!r}")
     return sent
+
+
+def traffic_lines(db, now) -> list[str]:
+    """Website visits for yesterday and the last 7 days (IST), from the anonymous site_visits table (v23 + v24)."""
+    from collections import Counter
+    from datetime import timezone as _tz
+    ist = now.astimezone(_tz(timedelta(hours=5, minutes=30)))
+    y = (ist - timedelta(days=1)).date().isoformat()
+    since = (ist - timedelta(days=7)).date().isoformat()
+    r = db.c.get("/site_visits", params={"select": "day,visit,event,path,ref,utm,device,first,country",
+                                          "day": f"gte.{since}", "limit": 50000})
+    if r.status_code != 200:
+        return [f"visits: not available ({r.status_code}; run the v23 SQL)"]
+    rows = r.json()
+
+    def summary(rs):
+        visits = {}
+        for x in rs:
+            v = visits.setdefault((x["day"], x["visit"]), {"signup": False, "pay": False})
+            v["signup"] |= x["event"] == "signup"
+            v["pay"] |= x["event"] == "pay_click"
+        n, s, p = len(visits), sum(v["signup"] for v in visits.values()), sum(v["pay"] for v in visits.values())
+        return n, s, p, sum(x["event"] == "view" for x in rs)
+
+    yr = [x for x in rows if x["day"] == y]
+    n, s, p, views = summary(yr)
+    n7, s7, p7, _ = summary([x for x in rows if x["day"] < ist.date().isoformat()])
+    firsts = [x for x in yr if x.get("first")]
+    src = Counter((x.get("utm") or x.get("ref") or "direct") for x in firsts).most_common(4)
+    pages = Counter(x["path"] for x in yr if x["event"] == "view").most_common(4)
+    dev = Counter(x.get("device") or "?" for x in firsts).most_common()
+    out = [f"VISITS {y}: {n} visits, {views} page views, {s} signed up, {n - s} did NOT sign up, {p} clicked a pay button",
+           f"visits last 7 days: {n7} visits, {s7} signed up ({(100 * s7 / n7) if n7 else 0:.1f}%), {n7 - s7} did not, {p7} pay clicks"]
+    if src:
+        out.append("  from: " + ", ".join(f"{k} {v}" for k, v in src))
+    if pages:
+        out.append("  top pages: " + ", ".join(f"{k} {v}" for k, v in pages))
+    if dev:
+        out.append("  devices: " + ", ".join(f"{k} {v}" for k, v in dev))
+    out.extend(engagement_lines(rows, y, ist.date().isoformat()))
+    return out
+
+
+def engagement_lines(rows: list[dict], y: str, today: str) -> list[str]:
+    """v24: funnel for yesterday + every tagged link (?ref=L055, ?ref=linkedin) clicked in the last 7 days."""
+    from collections import Counter
+    visits: dict = {}
+    for x in rows:
+        v = visits.setdefault((x["day"], x["visit"]), {"day": x["day"], "code": "", "ev": set(), "pages": 0,
+                                                         "scroll": 0, "country": ""})
+        ev = x["event"]
+        v["ev"].add(ev)
+        v["pages"] += ev == "view"
+        if x.get("first") and x.get("utm"):
+            v["code"] = x["utm"]
+        if ev.startswith("scroll_"):
+            v["scroll"] = max(v["scroll"], int(ev.split("_")[1]))
+        v["country"] = v["country"] or (x.get("country") or "")
+    yv = [v for v in visits.values() if v["day"] == y]
+    c = lambda f: sum(1 for v in yv if f(v))
+    out = []
+    if yv:
+        out.append(f"FUNNEL {y}: {len(yv)} visits > {c(lambda v: v['scroll'] >= 50)} scrolled half the page > "
+                   f"{c(lambda v: 'saw_pricing' in v['ev'])} saw the plans > {c(lambda v: 'form_start' in v['ev'])} started the form > "
+                   f"{c(lambda v: 'signup' in v['ev'])} signed up")
+        out.append(f"  saw plans but did NOT sign up: {c(lambda v: 'saw_pricing' in v['ev'] and 'signup' not in v['ev'])} · "
+                   f"started form but did NOT finish: {c(lambda v: 'form_start' in v['ev'] and 'signup' not in v['ev'])} · "
+                   f"left within 30 s: {c(lambda v: 'time_30s' not in v['ev'])}")
+        ctry = Counter(v["country"] or "?" for v in yv).most_common(5)
+        out.append("  countries: " + ", ".join(f"{k} {n}" for k, n in ctry))
+    links: dict = {}
+    for v in visits.values():
+        if v["code"] and v["day"] < today:
+            links.setdefault(v["code"], []).append(v)
+    if links:
+        out.append("LINK CLICKS last 7 days (code in the link > what they did):")
+        for code, vs in sorted(links.items(), key=lambda kv: max(v["day"] for v in kv[1]), reverse=True)[:15]:
+            ev = set().union(*(v["ev"] for v in vs))
+            did = [f"{len(vs)} visit(s)", f"{sum(v['pages'] for v in vs)} page(s)", f"scrolled {max(v['scroll'] for v in vs)}%"]
+            did += [t for k, t in (("saw_pricing", "saw plans"), ("form_start", "started form"), ("faq_open", "opened FAQ"),
+                                   ("pay_click", "clicked PAY")) if k in ev]
+            did.append("SIGNED UP" if "signup" in ev else "no sign-up")
+            did.append("2 min+" if "time_2m" in ev else "30 s+" if "time_30s" in ev else "under 30 s")
+            out.append(f"  {code} (last {max(v['day'] for v in vs)}): " + ", ".join(did))
+    return out
 
 
 def renew_paid(db, now, report, errors) -> None:

@@ -105,7 +105,7 @@ city:d.get('city')||null,phone:d.get('phone')||null,details:d.get('details')||nu
 try{{const r=await fetch(PC.url+'/rest/v1/pilot_interest',{{method:'POST',headers:{{apikey:PC.key,Authorization:'Bearer '+PC.key,
 'Content-Type':'application/json',Prefer:'return=minimal'}},body:JSON.stringify(body)}});
 m.textContent=r.ok?'Thank you. We will email you within 2 working days.':'Something went wrong. Please email dharalabs.co@gmail.com.';
-if(r.ok)ev.target.reset();}}catch(_){{m.textContent='Network error. Please email dharalabs.co@gmail.com.'}}}};</script>"""
+if(r.ok){{ev.target.reset();window.slTrack&&window.slTrack('pilot');}}}}catch(_){{m.textContent='Network error. Please email dharalabs.co@gmail.com.'}}}};</script>"""
 
 
 def _body(key: str, p: dict) -> str:

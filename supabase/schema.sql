@@ -287,3 +287,173 @@ begin
 end $$;
 revoke all on function get_firm_clients(uuid), save_firm_clients(uuid, jsonb) from public;
 grant execute on function get_firm_clients(uuid), save_firm_clients(uuid, jsonb) to anon;
+
+-- =====================================================================================================
+-- v23 (31 Oct 2026): privacy-friendly visit counting. No cookies, no IP, no fingerprint, no cross-day ID.
+-- Each row = one page view. "visit" is a random ID kept only in the tab's sessionStorage (gone when the tab closes).
+-- Safe to re-run.
+-- =====================================================================================================
+create table if not exists site_visits (
+  id bigserial primary key,
+  created_at timestamptz not null default now(),
+  day date not null default ((now() at time zone 'Asia/Kolkata')::date),
+  visit text not null,               -- random per-tab ID, not linked to any person
+  event text not null default 'view',-- view | signup | pilot | pay_click
+  path text, ref text, utm text,     -- page, referring site (domain only), campaign tag
+  device text, browser text, os text, lang text, tz text, first boolean not null default false
+);
+create index if not exists site_visits_day_idx on site_visits(day);
+alter table site_visits enable row level security;
+revoke all on site_visits from anon, authenticated;
+grant insert on site_visits to anon;
+grant usage on sequence site_visits_id_seq to anon;
+drop policy if exists "public count visit" on site_visits;
+create policy "public count visit" on site_visits for insert to anon with check (
+  visit ~ '^[a-z0-9]{8,20}$' and event in ('view', 'signup', 'pilot', 'pay_click')
+  and coalesce(length(path), 0) <= 200 and coalesce(length(ref), 0) <= 100 and coalesce(length(utm), 0) <= 60
+  and coalesce(length(device), 0) <= 10 and coalesce(length(browser), 0) <= 20 and coalesce(length(os), 0) <= 20
+  and coalesce(length(lang), 0) <= 10 and coalesce(length(tz), 0) <= 40);
+
+-- anti-spam: silently drop rows beyond 40 per visit per hour or 3000 per hour in total (never errors on the page)
+create or replace function visit_limit() returns trigger language plpgsql security definer set search_path = public as $$
+declare who text;
+begin
+  who := coalesce(nullif(current_setting('request.jwt.claims', true), '')::json->>'role', '');
+  if who <> 'anon' then return new; end if;
+  if (select count(*) from site_visits where visit = new.visit and created_at > now() - interval '1 hour') >= 40
+     or (select count(*) from site_visits where created_at > now() - interval '1 hour') >= 3000 then
+    return null;
+  end if;
+  new.created_at := now(); new.day := (now() at time zone 'Asia/Kolkata')::date;  -- server time only
+  return new;
+end $$;
+revoke all on function visit_limit() from public;
+drop trigger if exists rl_visits on site_visits;
+create trigger rl_visits before insert on site_visits for each row execute function visit_limit();
+
+-- What you look at in Supabase (Table Editor → Views). Not readable from the website.
+create or replace view traffic_daily with (security_invoker = true) as
+with v as (
+  select day, visit, bool_or(event = 'signup') as signed, bool_or(event = 'pay_click') as pay,
+         count(*) filter (where event = 'view') as views
+  from site_visits group by day, visit)
+select v.day,
+       count(*) as visits,
+       sum(views)::int as page_views,
+       count(*) filter (where signed) as visits_signed_up,
+       count(*) filter (where not signed) as visits_not_signed_up,
+       count(*) filter (where pay) as visits_clicked_pay,
+       (select count(*) from subscribers s where (s.created_at at time zone 'Asia/Kolkata')::date = v.day) as new_subscribers,
+       round(100.0 * count(*) filter (where signed) / nullif(count(*), 0), 1) as signup_rate_pct
+from v group by v.day order by v.day desc;
+
+create or replace view traffic_sources with (security_invoker = true) as
+select day, coalesce(nullif(utm, ''), nullif(ref, ''), 'direct / unknown') as source, count(distinct visit) as visits
+from site_visits where first group by 1, 2 order by day desc, visits desc;
+
+create or replace view traffic_pages with (security_invoker = true) as
+select day, path, count(*) as views, count(distinct visit) as visits
+from site_visits where event = 'view' group by 1, 2 order by day desc, views desc;
+
+drop view if exists traffic_devices;
+create view traffic_devices with (security_invoker = true) as
+select day, device, browser, os, lang, tz, count(distinct visit) as visits
+from site_visits where first group by 1, 2, 3, 4, 5, 6 order by day desc, visits desc;
+revoke all on traffic_daily, traffic_sources, traffic_pages, traffic_devices from anon, authenticated;
+
+-- =====================================================================================================
+-- v24 (24 Nov 2026): engagement events (scroll depth, sections seen, form started, time on page), country,
+-- and per-link codes (?ref=L055) so we see which outreach email led to a visit. Run AFTER v23. Safe to re-run.
+-- =====================================================================================================
+alter table site_visits add column if not exists country text;   -- 2-letter code from the database's network, never the IP
+drop policy if exists "public count visit" on site_visits;
+create policy "public count visit" on site_visits for insert to anon with check (
+  visit ~ '^[a-z0-9]{8,20}$'
+  and event ~ '^(view|signup|pilot|pay_click|scroll_(25|50|75|100)|saw_(pricing|signup|faq)|form_start|faq_open|time_(30s|2m))$'
+  and coalesce(length(path), 0) <= 200 and coalesce(length(ref), 0) <= 100 and coalesce(length(utm), 0) <= 60
+  and coalesce(length(device), 0) <= 10 and coalesce(length(browser), 0) <= 20 and coalesce(length(os), 0) <= 20
+  and coalesce(length(lang), 0) <= 10 and coalesce(length(tz), 0) <= 40);   -- country is always overwritten by the trigger
+
+create or replace function visit_limit() returns trigger language plpgsql security definer set search_path = public as $$
+declare who text; hdr json;
+begin
+  who := coalesce(nullif(current_setting('request.jwt.claims', true), '')::json->>'role', '');
+  if who <> 'anon' then return new; end if;
+  if (select count(*) from site_visits where visit = new.visit and created_at > now() - interval '1 hour') >= 120
+     or (select count(*) from site_visits where created_at > now() - interval '1 hour') >= 6000 then
+    return null;   -- silently drop floods
+  end if;
+  new.created_at := now(); new.day := (now() at time zone 'Asia/Kolkata')::date;  -- server time only
+  begin
+    hdr := nullif(current_setting('request.headers', true), '')::json;
+    new.country := upper(left(nullif(hdr->>'cf-ipcountry', ''), 2));                -- country only; IP is never read
+  exception when others then new.country := null;
+  end;
+  return new;
+end $$;
+revoke all on function visit_limit() from public;
+
+-- One row per visit (a visit = one browser tab session) with what the visitor did.
+drop view if exists traffic_links, traffic_funnel, visit_summary;
+create view visit_summary with (security_invoker = true) as
+select day, visit,
+       max(utm) filter (where first) as link_code,
+       max(ref) filter (where first) as came_from,
+       max(device) as device, max(country) as country,
+       count(*) filter (where event = 'view') as pages,
+       coalesce(max(substring(event from 'scroll_(\d+)')::int), 0) as max_scroll_pct,
+       bool_or(event = 'saw_pricing') as saw_pricing,
+       bool_or(event = 'saw_signup') as saw_signup_form,
+       bool_or(event = 'form_start') as started_form,
+       bool_or(event = 'faq_open') as opened_faq,
+       case when bool_or(event = 'time_2m') then 120 when bool_or(event = 'time_30s') then 30 else 0 end as stayed_seconds,  -- at least
+       bool_or(event = 'signup') as signed_up,
+       bool_or(event = 'pay_click') as clicked_pay,
+       min(created_at) as started_at
+from site_visits group by day, visit;
+
+-- Daily funnel: how far people get before dropping off.
+create view traffic_funnel with (security_invoker = true) as
+select day,
+       count(*) as visits,
+       count(*) filter (where max_scroll_pct >= 50) as scrolled_half,
+       count(*) filter (where saw_pricing) as saw_plans,
+       count(*) filter (where saw_signup_form) as saw_signup_form,
+       count(*) filter (where started_form) as started_form,
+       count(*) filter (where signed_up) as signed_up,
+       count(*) filter (where clicked_pay) as clicked_pay,
+       count(*) filter (where saw_pricing and not signed_up) as saw_plans_no_signup,
+       count(*) filter (where started_form and not signed_up) as started_form_no_signup,
+       count(*) filter (where stayed_seconds < 30) as left_within_30s
+from visit_summary group by day order by day desc;
+
+-- Who clicked a tagged link (?ref=L055, ?ref=linkedin ...) and what they did.
+create view traffic_links with (security_invoker = true) as
+select link_code, day, count(*) as visits, sum(pages)::int as pages, max(max_scroll_pct) as max_scroll_pct,
+       bool_or(saw_pricing) as saw_pricing, bool_or(started_form) as started_form, bool_or(signed_up) as signed_up,
+       bool_or(clicked_pay) as clicked_pay, max(stayed_seconds) as stayed_seconds, max(country) as country, min(started_at) as first_seen
+from visit_summary where link_code is not null and link_code <> '' group by link_code, day order by day desc, link_code;
+
+drop view if exists traffic_devices;
+create view traffic_devices with (security_invoker = true) as
+select day, country, device, browser, os, lang, tz, count(distinct visit) as visits
+from site_visits where first group by 1, 2, 3, 4, 5, 6, 7 order by day desc, visits desc;
+revoke all on visit_summary, traffic_funnel, traffic_links, traffic_devices from anon, authenticated;
+
+-- =====================================================================================================
+-- v25 (24 Nov 2026): Instagram landing page /ig/. Sign-ups may say where they came from and what they sell.
+-- Run AFTER v24. Safe to re-run.
+-- =====================================================================================================
+alter table subscribers add column if not exists source text;
+alter table subscribers add column if not exists products text;
+drop policy if exists "public signup" on subscribers;
+create policy "public signup" on subscribers for insert to anon with check (
+  plan = 'pro' and trial and paid_until = current_date + 14 and welcome_sent_at is null
+  and status = 'active' and unsubscribed_at is null and name is null
+  and email ~* '^[^@\s]{1,64}@[^@\s]+\.[a-z]{2,}$' and length(email) <= 254
+  and coalesce(length(company), 0) <= 120
+  and coalesce(array_length(hs_prefixes, 1), 0) <= 60
+  and coalesce(array_to_string(hs_prefixes, ','), '') ~ '^([0-9]{2,8}(,[0-9]{2,8})*)?$'
+  and coalesce(array_length(sectors, 1), 0) <= 5
+  and coalesce(source, '') ~ '^[a-z0-9_-]{0,30}$'
+  and coalesce(length(products), 0) <= 200);
