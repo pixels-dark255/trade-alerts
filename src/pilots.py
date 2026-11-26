@@ -26,16 +26,16 @@ PILOTS = {
             "Excel or from memory, licence by licence.",
         ],
         "offer": [
-            "You send us your licence list (or a DGFT licence export). We set it up for you.",
-            "One dashboard per client: obligation value, exports counted so far, shortfall, and days left.",
-            "Email reminders at 180, 90, 30 and 7 days before each obligation or extension deadline.",
+            "You send us your licence numbers and dates (no client names needed). We set up the sheet for you.",
+            "One deadline sheet for up to 50 AA / EPCG licences: licence number, export-obligation end date, bank guarantee date.",
+            "Email reminders 60, 30 and 7 days before each date.",
             "A ready checklist of documents for EODC / redemption when an obligation is met.",
             "Any DGFT notice that changes AA / EPCG rules, explained in plain English the same day.",
         ],
-        "pilot": "Free for the first 5 firms until 31 Jan 2027, in return for feedback. Planned price after the pilot: "
-                 "Rs 999/month for a practice (up to 50 licences), Rs 4,999/year for a single exporter.",
+        "pilot": "This is now part of Sagarlekh Practice Desk: Rs 999/month or Rs 9,990/year, with a free 90-day check first.",
         "fields": ("How many AA / EPCG licences do you (or your clients) hold?", "e.g. 12 licences across 5 clients"),
         "limits": "We track and remind; filing with DGFT stays with you or your consultant.",
+        "desk": True,
     },
     "eudr": {
         "title": "EUDR data pack for wood, furniture and handicraft exporters",
@@ -59,6 +59,7 @@ PILOTS = {
         "fields": ("What do you export to the EU, and roughly how many shipments a year?", "e.g. sheesham furniture, 20 containers/year to Germany"),
         "limits": "The legal due diligence statement is filed by the EU operator (your buyer). We prepare the data and "
                   "documents they need from you. Not legal advice.",
+        "closed": True,
     },
     "cbam": {
         "title": "CBAM emissions data pack for steel and aluminium exporters",
@@ -80,6 +81,7 @@ PILOTS = {
                  "pilot: from Rs 24,999/year per site.",
         "fields": ("What do you make and export to the EU (product, HS code if known, tonnes/year)?", "e.g. steel fasteners HS 7318, 300 t/year to Italy"),
         "limits": "Verification must be done by an accredited verifier; we prepare the data. Not legal or tax advice.",
+        "closed": True,
     },
 }
 
@@ -108,8 +110,29 @@ m.textContent=r.ok?'Thank you. We will email you within 2 working days.':'Someth
 if(r.ok){{ev.target.reset();window.slTrack&&window.slTrack('pilot');}}}}catch(_){{m.textContent='Network error. Please email dharalabs.co@gmail.com.'}}}};</script>"""
 
 
+CLOSED_NOTE = ('<div class="card"><h2 style="margin-top:0">This pilot is closed</h2><p>Need this? Email '
+               '<a href="mailto:dharalabs.co@gmail.com">dharalabs.co@gmail.com</a>.</p></div>')
+
+
+def _desk_cta() -> str:
+    return ('<div class="card" id="join"><h2 style="margin-top:0">Start with a free 90-day check</h2>'
+            '<p>Tell us what your clients export (product names only). Within 48 hours we email every DGFT change from '
+            'the last 90 days that touched them.</p><p><a class="btn" href="/desk/?ref=pilot-eodc">Get a free 90-day check</a></p>'
+            '<p class="m">See <a href="/desk/">Practice Desk</a> · <a href="/data-terms.html">Data terms</a></p></div>')
+
+
 def _body(key: str, p: dict) -> str:
     li = lambda xs: "".join(f"<li>{e(x)}</li>" for x in xs)
+    if p.get("closed"):
+        return f"""<div class="page-h"><div class="eyebrow"><i></i>DharaLabs pilot · closed</div>
+<h1>{e(p['title'])}</h1></div>{CLOSED_NOTE}"""
+    if p.get("desk"):
+        return f"""<div class="page-h"><div class="eyebrow"><i></i>Part of Sagarlekh Practice Desk</div>
+<h1>{e(p['title'])}</h1><p class="m" style="font-size:16px">{e(p['tag'])}</p></div>
+{_desk_cta()}
+<div class="card"><h2 style="margin-top:0">The problem</h2>{''.join(f'<p>{e(x)}</p>' for x in p['problem'])}</div>
+<div class="card"><h2 style="margin-top:0">What you get</h2><ul>{li(p['offer'])}</ul><p>{e(p['pilot'])}</p>
+<p class="m">{e(p['limits'])}</p><p class="m">Made in Jaipur by Naman Singhal. Questions: dharalabs.co@gmail.com</p></div>"""
     return f"""<div class="page-h"><div class="eyebrow"><i></i>DharaLabs pilot · building now</div>
 <h1>{e(p['title'])}</h1><p class="m" style="font-size:16px">{e(p['tag'])}</p></div>
 <div class="card"><h2 style="margin-top:0">The problem</h2>{''.join(f'<p>{e(x)}</p>' for x in p['problem'])}</div>
@@ -125,6 +148,9 @@ def build(root: str | Path = "public") -> list[str]:
     out.mkdir(parents=True, exist_ok=True)
     made = []
     for key, p in PILOTS.items():
-        (out / f"{key}.html").write_text(page(f"{p['title']} — DharaLabs pilot", _body(key, p), p["tag"]), encoding="utf-8")
+        html_ = page(f"{p['title']} | DharaLabs", _body(key, p), p["tag"])
+        if p.get("closed"):
+            html_ = html_.replace('<meta name="description"', '<meta name="robots" content="noindex,nofollow"><meta name="description"', 1)
+        (out / f"{key}.html").write_text(html_, encoding="utf-8")
         made.append(f"pilot/{key}.html")
     return made

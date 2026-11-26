@@ -142,7 +142,7 @@ def page(title: str, body: str, desc: str = "") -> str:
 <link rel="icon" href="{SITE_URL}/assets/favicon.svg" type="image/svg+xml"><link rel="icon" href="{SITE_URL}/assets/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="{SITE_URL}/assets/apple-touch-icon.png">{FONTS}<style>{CSS}</style></head><body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="nav"><div class="w">{brand_link()}
-<nav><a href="{SITE_URL}/alerts.html">All alerts</a><a href="{SITE_URL}/brief.html">Weekly brief</a><a href="{SITE_URL}/#pricing">Plans</a><a href="{SITE_URL}/#faq">FAQ</a>{tg_link}
+<nav><a href="{SITE_URL}/alerts.html">All alerts</a><a href="{SITE_URL}/brief.html">Weekly brief</a><a href="{SITE_URL}/#pricing">Plans</a><a href="{SITE_URL}/desk/">For consultants</a><a href="{SITE_URL}/#faq">FAQ</a>{tg_link}
 <a class="btn" href="{SITE_URL}/#signup">Free trial</a></nav></div></header>
 <main class="w" id="main" tabindex="-1">{body}</main>{tracker()}
 <footer><div class="w"><div>{brand_link()}
@@ -208,7 +208,8 @@ def footer_links() -> str:
     tg = _tg()
     links = [f'<a href="{SITE_URL}/{f}">{t}</a>' for f, t in
              (("privacy.html", "Privacy"), ("terms.html", "Terms"), ("refund.html", "Refunds"), ("cookies.html", "Cookies"),
-              ("contact.html", "Contact"), ("your-data.html", "Your data"))]
+              ("contact.html", "Contact"), ("your-data.html", "Your data"), ("data-terms.html", "Data terms"),
+              ("desk/", "Practice Desk"))]
     if tg:
         links.append(f'<a href="https://t.me/{e(tg)}">Telegram</a>')
     company = e(os.getenv("LEGAL_NAME") or "DharaLabs")
@@ -328,7 +329,11 @@ def pricing() -> str:
             first = "btn ghost" if o else "btn"
             ctas = (offer + f'<div><a class="{first}" href="{e(m["url"])}">Monthly ₹{_inr(m["price"])}</a>'
                     f'<a class="btn ghost" href="{e(y["url"])}">Yearly ₹{_inr(y["price"])}</a></div>'
-                    f'<div class="m">Yearly saves ₹{_inr(save)}. Pay with the email you subscribed with.</div>')
+                    f'<div class="m">Yearly saves ₹{_inr(save)}. Pay with the email you use with us.</div>')
+            if p.get("desk"):
+                ctas = (f'<div><a class="btn" href="{SITE_URL}/desk/?ref=pricing">Get a free 90-day check</a></div>'
+                        + ctas.replace('class="btn" href', 'class="btn ghost" href', 1)
+                        + f'<div class="m"><a href="{SITE_URL}/data-terms.html">Data terms</a></div>')
         else:
             price = "₹0"
             ctas = '<div><a class="btn ghost" href="#signup">Subscribe free</a></div>'
@@ -481,7 +486,7 @@ document.getElementById('del').hidden=false;document.getElementById('delbtn').on
 const ok=await call('delete_my_data');document.getElementById('del').hidden=true;
 u.textContent=ok===true?'Done. Your data has been deleted and you will get no more emails.':'This link is invalid or the data was already deleted.';}};}}
 else{{call('unsubscribe').then(ok=>u.textContent=ok===true?'You have been unsubscribed. You will get no more alert emails.':'This link is invalid or you were already unsubscribed.');}}</script>"""), encoding="utf-8")
-    urls = [f"{SITE_URL}/", f"{SITE_URL}/alerts.html", f"{SITE_URL}/brief.html"] + [f"{SITE_URL}/{f}" for f in legal.pages()] + [f"{SITE_URL}/n/{n['id']}.html" for n in ranked]
+    urls = [f"{SITE_URL}/", f"{SITE_URL}/alerts.html", f"{SITE_URL}/brief.html", f"{SITE_URL}/desk/"] + [f"{SITE_URL}/{f}" for f in legal.pages()] + [f"{SITE_URL}/n/{n['id']}.html" for n in ranked]
     (root / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
                                       + "".join(f"<url><loc>{u}</loc></url>" for u in urls) + "</urlset>", encoding="utf-8")
     for fname, (title, body) in legal.pages().items():

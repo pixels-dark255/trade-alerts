@@ -172,6 +172,8 @@ def publish(sectors, db, now, report, errors) -> int:
         report.append(f"extra pages: {len(extras.build('public'))}")
         import ig
         report.append(f"instagram page: {len(ig.build('public', db.all_notices()))}")
+        import desk
+        report.append(f"practice desk page: {len(desk.build('public'))}")
         r = db.c.get("/subscribers", params={"select": "email,products,hs_prefixes", "source": "eq.ig", "created_at": f"gte.{since0}"})
         if r.status_code == 200:
             for x in r.json():
@@ -181,6 +183,10 @@ def publish(sectors, db, now, report, errors) -> int:
         r = db.c.get("/pilot_interest", params={"select": "offer,name,company,email,phone,details", "created_at": f"gte.{since}"})
         if r.status_code == 200:
             for x in r.json():
+                if x["offer"] == "desk":
+                    report.append(f"PILOT SIGN-UP (desk) FREE 90-DAY CHECK REQUEST, reply within 48 h: {x.get('email')} "
+                                  f"- clients export: {x.get('details') or ''}")
+                    continue
                 report.append(f"PILOT SIGN-UP ({x['offer']}): {x.get('name')}, {x.get('company')}, {x.get('email')}, "
                               f"{x.get('phone') or ''} - {x.get('details') or ''}")
         r = db.c.get("/data_requests", params={"select": "kind,email,details,created_at", "done_at": "is.null"})

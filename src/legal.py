@@ -10,7 +10,7 @@ import os
 from datetime import date
 
 e = html.escape
-UPDATED = "20 October 2026"          # change when the policy text changes (not on every build)
+UPDATED = "26 November 2026"          # change when the policy text changes (not on every build)
 
 
 def cfg() -> dict:
@@ -47,6 +47,9 @@ and sector. We use these only to send the alerts you asked for, matched to your 
 card, UPI or bank details.</li>
 <li><b>Pilot interest forms</b> (pages under /pilot/): name, work email, company, and optionally city, phone and a short
 description, only to contact you about that pilot.</li>
+<li><b>Free 90-day check and Practice Desk</b> (the /desk page): your email and the product names your clients export
+(never client names). For Practice Desk, also licence numbers and dates for the deadline sheet. See the
+<a href="data-terms.html">Data terms for firms</a>.</li>
 <li><b>Requests about your data</b> (the "Your data" page): your email and your request, only to act on it.</li>
 <li><b>Emails you send us:</b> kept in our mailbox to reply and keep a record of our conversation.</li>
 <li><b>Business outreach:</b> we may email businesses using contact details that the business itself publishes (for
@@ -116,7 +119,9 @@ Questions or complaints: {mail} ({officer}).</p>"""
 <ul><li><b>Cancel anytime:</b> email {mail} or reply to any alert email. Your plan stays active until the end of the period
 you paid for. Plans do not renew automatically, so you will never be charged again without paying yourself.</li>
 <li><b>7-day refund:</b> if you are not happy, ask within 7 days of your first payment for a full refund. No questions asked.</li>
-<li>After 7 days, payments for the current period are not refundable.</li>
+<li><b>Practice Desk 60-day promise:</b> if in your first 60 days we flagged nothing relevant to your clients, ask for a
+full refund of your first payment.</li>
+<li>Apart from these, payments for the current period are not refundable.</li>
 <li>Duplicate payments, or payments charged but failed, are always refunded in full.</li>
 <li>Approved refunds go back to the original payment method within 5–7 working days (timing then depends on your bank).</li></ul>
 <p>This is a digital service; nothing is shipped.</p>"""
@@ -152,6 +157,19 @@ their own cookie and privacy policies.</p>
 <p>If we ever add cookies or third-party analytics, we will update this page first and ask for your consent where the
 law requires it. Questions: {mail}.</p>"""
 
+    data_terms = f"""<h1>Data terms for firms</h1>{upd}
+<p>For consultants, CAs and customs brokers using the free 90-day check or Practice Desk. In plain English:</p>
+<ul><li><b>What we need:</b> only the product names your clients export, and for the deadline sheet the licence numbers
+and dates (export obligation end date, bank guarantee date). <b>Never your clients' names.</b> You can label clients
+any way you like, e.g. "Client A".</li>
+<li><b>Nothing is shared</b> with anyone. We do not sell it, show it to other firms or use it for marketing.</li>
+<li><b>Not used to train AI.</b> Your data is not used to train any AI model.</li>
+<li><b>Deleted within 7 days</b> when you ask: email {mail} or use the <a href="your-data.html">Your data</a> page.</li>
+<li><b>Excel export any time:</b> ask and we send your sheet as an Excel file.</li>
+<li>Our <a href="privacy.html">Privacy Policy</a> covers everything else (where data is stored, who processes it for us,
+your rights).</li></ul>
+<p>Questions: {mail}</p>"""
+
     lines = [f"<p><b>Business:</b> {c['company']}{(' (proprietor: ' + c['owner'] + ')') if c['owner'] else ''}</p>",
              f"<p><b>Address:</b> {c['address']}</p>", f"<p><b>Email:</b> {mail}</p>"]
     if c["phone"]:
@@ -186,4 +204,5 @@ if(r.ok)ev.target.reset();}}catch(_){{m.textContent='Network error. Please email
 
     return {"privacy.html": ("Privacy Policy", privacy), "terms.html": ("Terms of Service", terms),
             "refund.html": ("Cancellation & Refund Policy", refund), "cookies.html": ("Cookie Policy", cookies),
-            "contact.html": ("Contact", contact), "your-data.html": ("Your data", your_data)}
+            "contact.html": ("Contact", contact), "your-data.html": ("Your data", your_data),
+            "data-terms.html": ("Data terms for firms", data_terms)}

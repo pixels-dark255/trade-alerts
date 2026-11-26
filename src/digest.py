@@ -156,6 +156,13 @@ def post_telegram(text: str) -> None:
     r.raise_for_status()
 
 
+PLAN_NAMES = {"firm": "Practice Desk", "pro": "Pro"}
+
+
+def plan_name(plan: str | None) -> str:
+    return PLAN_NAMES.get(str(plan or ""), str(plan or "").title())
+
+
 def plan_links(plan: str) -> dict:
     """Monthly / yearly payment links for a plan, from config/pricing.yaml."""
     import yaml
@@ -163,7 +170,7 @@ def plan_links(plan: str) -> dict:
     f = Path(__file__).resolve().parents[1] / "config" / "pricing.yaml"
     cfg = yaml.safe_load(f.read_text(encoding="utf-8")) if f.exists() else {}
     for p in cfg.get("plans", []):
-        if p.get("name", "").lower() == plan and p.get("monthly"):
+        if (p.get("key") or p.get("name", "").lower()) == plan and p.get("monthly"):
             return {"monthly": p["monthly"], "yearly": p["yearly"]}
     return {}
 
@@ -180,12 +187,12 @@ def render_renewal(sub: dict, days_left: int) -> tuple[str, str]:
     body = f"""<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto">
 <h2 style="margin-bottom:0">{e(SITE_NAME)}</h2>
 <p>Namaste{(' ' + e(sub['name'])) if sub.get('name') else ''},</p>
-<p>Your {e(plan.title())} plan ends {when} ({e(str(sub.get('paid_until')))}). To keep getting same-day alerts for your
+<p>Your {e(plan_name(plan))} plan ends {when} ({e(str(sub.get('paid_until')))}). To keep getting same-day alerts for your
 HS codes, renew with the same email address:</p>
 <p>{btns}</p>
 <p style="font-size:13px;color:#555">If you don't renew, you'll move to the free weekly digest. Nothing else changes.
 Questions? Just reply to this email.</p>{email_footer(sub)}</div>"""
-    return f"Your {SITE_NAME} {plan.title()} plan ends {when}", body
+    return f"Your {SITE_NAME} {plan_name(plan)} plan ends {when}", body
 
 
 TRIAL_DAYS = 14
@@ -210,9 +217,9 @@ def render_welcome(sub: dict, notices: list[dict]) -> tuple[str, str]:
              "During the trial you get an email the same day a DGFT notice touches your HS codes. "
              "No card, nothing is charged. After the trial you move to the free weekly digest unless you choose a paid plan.</p>"
              if trial else
-             (f"<p>Your <b>{e(str(sub.get('plan')).title())} plan</b> is active until {e(str(sub.get('paid_until') or ''))}. "
+             (f"<p>Your <b>{e(plan_name(sub.get('plan')))} plan</b> is active until {e(str(sub.get('paid_until') or ''))}. "
               "You get an email the same day a DGFT notice touches your HS codes.</p>"
-              + (f'<p><b>Firm plan:</b> add your clients and their products here (private link): '
+              + (f'<p><b>Practice Desk:</b> add your clients and their products here (private link): '
                  f'<a href="{SITE_URL}/clients.html?t={sub.get("unsubscribe_token", "")}">Manage your clients</a></p>'
                  if sub.get("plan") == "firm" else "")
               if sub.get("plan") in ("pro", "firm") and sub.get("paid_until")
@@ -221,22 +228,18 @@ def render_welcome(sub: dict, notices: list[dict]) -> tuple[str, str]:
 <h2 style="margin-bottom:0">{e(SITE_NAME)}</h2><p>Namaste,</p>{intro}{found}
 <p style="font-size:13px;color:#555">Want different products or codes? Just reply to this email.</p>{email_footer(sub)}</div>"""
     subj = (f"Your {TRIAL_DAYS}-day free trial has started" if trial
-            else f"Your {str(sub.get('plan')).title()} plan is active" if sub.get("plan") in ("pro", "firm")
+            else f"Your {plan_name(sub.get('plan'))} plan is active" if sub.get("plan") in ("pro", "firm")
             else f"Welcome to {SITE_NAME}")
     return f"{subj}: {len(notices[:10])} recent notice(s) for your codes", body
 
 
 def render_trial_end(sub: dict, days_left: int) -> tuple[str, str]:
     e = html.escape
-    links = plan_links("pro")
     when = "today" if days_left <= 0 else f"in {days_left} days"
-    btns = "".join(
-        f'<a href="{e(v["url"])}" style="display:inline-block;background:#0f2a4a;color:#fff;text-decoration:none;'
-        f'padding:10px 16px;border-radius:8px;margin:4px 8px 4px 0">Pro {k} Rs {v["price"]:,}</a>'
-        for k, v in links.items())
     body = f"""<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto">
 <h2 style="margin-bottom:0">{e(SITE_NAME)}</h2><p>Namaste,</p>
 <p>Your free trial ends {when}. Nothing will be charged. After it ends you move to the free weekly digest automatically.</p>
-<p>If you want to keep same-day alerts for your HS codes, choose a plan with the same email address:</p><p>{btns}</p>
-<p style="font-size:13px;color:#555">Advising many exporter clients? Reply and ask about the Firm plan.</p>{email_footer(sub)}</div>"""
+<p>The weekly digest stays free. Want a different product list? Just reply to this email.</p>
+<p style="font-size:13px;color:#555">Advising many exporter clients? <a href="{SITE_URL}/desk/?ref=trial-end">Practice Desk</a>
+watches all your clients and their AA / EPCG deadlines. Start with a free 90-day check.</p>{email_footer(sub)}</div>"""
     return f"Your {SITE_NAME} free trial ends {when}", body

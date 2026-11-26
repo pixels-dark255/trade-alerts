@@ -457,3 +457,15 @@ create policy "public signup" on subscribers for insert to anon with check (
   and coalesce(array_length(sectors, 1), 0) <= 5
   and coalesce(source, '') ~ '^[a-z0-9_-]{0,30}$'
   and coalesce(length(products), 0) <= 200);
+
+-- =====================================================================================================
+-- v26 (26 Nov 2026): Practice Desk. The /desk free 90-day check form saves to pilot_interest with offer = 'desk'.
+-- Safe to re-run.
+-- =====================================================================================================
+do $$ declare c text; begin
+  for c in select conname from pg_constraint
+           where conrelid = 'pilot_interest'::regclass and contype = 'c' and pg_get_constraintdef(oid) ilike '%offer%' loop
+    execute format('alter table pilot_interest drop constraint %I', c);
+  end loop;
+end $$;
+alter table pilot_interest add constraint pilot_interest_offer_check check (offer in ('eodc', 'eudr', 'cbam', 'desk'));

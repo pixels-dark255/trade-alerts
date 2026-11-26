@@ -1,4 +1,4 @@
-"""Payment thank-you page (/thanks.html) and Firm client setup page (/clients.html?t=<private link>)."""
+"""Payment thank-you page (/thanks.html) and Practice Desk client setup page (/clients.html?t=<private link>)."""
 from __future__ import annotations
 
 import json
@@ -14,7 +14,7 @@ def thanks_body() -> str:
     return f"""<div class="page-h"><div class="eyebrow"><i></i>Payment received</div><h1>Thank you</h1></div>
 <div class="card"><p><b>Your plan switches on automatically within a few minutes.</b> We email you a confirmation at the
 address you entered on the payment page, with your plan's end date.</p>
-<p><b>Firm plan:</b> the confirmation email has a private link where you add your clients and their products
+<p><b>Practice Desk:</b> the confirmation email has a private link where you add your clients and their products
 (up to 25). Your alerts then show which client each notice affects.</p>
 <p>Didn't get the email within an hour? Check spam, then write to <a href="mailto:{e(c['email'])}">{e(c['email'])}</a>
 with your payment ID from Razorpay's receipt.</p>
@@ -27,7 +27,7 @@ def clients_body() -> str:
     groups = json.dumps([{"n": g["name"], "k": [k.lower() for k in g.get("keywords", [])], "c": [str(x) for x in g["codes"]]}
                          for g in _product_groups()], ensure_ascii=False).replace("</", "<\\/")
     mail = e(legal.cfg()["email"])
-    return f"""<div class="page-h"><div class="eyebrow"><i></i>Firm plan</div><h1>Your clients</h1>
+    return f"""<div class="page-h"><div class="eyebrow"><i></i>Practice Desk</div><h1>Your clients</h1>
 <p class="m" style="font-size:15px">Add up to 25 clients. For each, type what they ship (we fill in the HS codes) or the codes
 themselves. Your alerts show which clients each DGFT notice affects. This page opens only from the private link in your
 email; don't share it.</p></div>
@@ -50,13 +50,13 @@ function row(c,i){{const d=document.createElement('div');d.className='grp';d.inn
  d.querySelector('.cn').value=c.name||'';d.querySelector('.cp').value=c.products||(c.hs||[]).join(', ');
  const show=()=>{{const k=codesFor(d.querySelector('.cp').value);d.querySelector('.cc').textContent=k.length?('HS codes: '+k.join(', ')):'No HS codes recognised yet: type a product or a code.';}};
  d.querySelector('.cp').addEventListener('input',show);show();d.querySelector('.x').onclick=()=>{{d.remove();}};return d;}}
-function add(c){{if(rows.children.length>=25){{msg.textContent='The Firm plan covers up to 25 clients.';return;}}rows.appendChild(row(c||{{}},rows.children.length));}}
+function add(c){{if(rows.children.length>=25){{msg.textContent='Practice Desk covers up to 25 clients.';return;}}rows.appendChild(row(c||{{}},rows.children.length));}}
 document.getElementById('add').onclick=()=>add();
-(async()=>{{if(!t){{msg.textContent='Please open this page from the link in your Firm plan email.';return;}}
+(async()=>{{if(!t){{msg.textContent='Please open this page from the link in your Practice Desk email.';return;}}
  const d=await rpc('get_firm_clients',{{token:t}});
  if(!d){{msg.textContent='This link is invalid or expired. Write to {mail} for a new one.';return;}}
- if(d.plan!=='firm'){{msg.textContent='Client setup is part of the Firm plan. Your account ('+d.email+') is on '+d.plan+'.';return;}}
- msg.textContent='Account: '+d.email+' · Firm plan until '+(d.paid_until||'');document.getElementById('cl').hidden=false;
+ if(d.plan!=='firm'){{msg.textContent='Client setup is part of Practice Desk. Your account ('+d.email+') is on '+d.plan+'.';return;}}
+ msg.textContent='Account: '+d.email+' · Practice Desk until '+(d.paid_until||'');document.getElementById('cl').hidden=false;
  (d.clients.length?d.clients:[{{}}]).forEach(c=>add(c));}})();
 document.getElementById('cl').onsubmit=async ev=>{{ev.preventDefault();const done=document.getElementById('cl-done');done.textContent='Saving…';
  const list=[...rows.children].map(r=>({{name:r.querySelector('.cn').value.trim(),products:r.querySelector('.cp').value.trim(),hs:codesFor(r.querySelector('.cp').value)}})).filter(c=>c.name);
@@ -71,5 +71,5 @@ def _noindex(h: str) -> str:
 def build(root: str | Path = "public") -> list[str]:
     root = Path(root)
     (root / "thanks.html").write_text(_noindex(page("Thank you | Sagarlekh", thanks_body())), encoding="utf-8")
-    (root / "clients.html").write_text(_noindex(page("Your clients | Sagarlekh Firm", clients_body())), encoding="utf-8")
+    (root / "clients.html").write_text(_noindex(page("Your clients | Sagarlekh Practice Desk", clients_body())), encoding="utf-8")
     return ["thanks.html", "clients.html"]
