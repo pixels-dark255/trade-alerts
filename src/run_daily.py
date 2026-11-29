@@ -272,7 +272,8 @@ def engagement_lines(rows: list[dict], y: str, today: str) -> list[str]:
     out = []
     if yv:
         out.append(f"FUNNEL {y}: {len(yv)} visits > {c(lambda v: v['scroll'] >= 50)} scrolled half the page > "
-                   f"{c(lambda v: 'saw_pricing' in v['ev'])} saw the plans > {c(lambda v: 'form_start' in v['ev'])} started the form > "
+                   f"{c(lambda v: 'saw_pricing' in v['ev'])} saw the plans > {c(lambda v: 'check_done' in v['ev'])} checked a product > "
+                   f"{c(lambda v: 'form_start' in v['ev'])} started a form > "
                    f"{c(lambda v: 'signup' in v['ev'])} signed up")
         out.append(f"  saw plans but did NOT sign up: {c(lambda v: 'saw_pricing' in v['ev'] and 'signup' not in v['ev'])} · "
                    f"started form but did NOT finish: {c(lambda v: 'form_start' in v['ev'] and 'signup' not in v['ev'])} · "
@@ -288,7 +289,7 @@ def engagement_lines(rows: list[dict], y: str, today: str) -> list[str]:
         for code, vs in sorted(links.items(), key=lambda kv: max(v["day"] for v in kv[1]), reverse=True)[:15]:
             ev = set().union(*(v["ev"] for v in vs))
             did = [f"{len(vs)} visit(s)", f"{sum(v['pages'] for v in vs)} page(s)", f"scrolled {max(v['scroll'] for v in vs)}%"]
-            did += [t for k, t in (("saw_pricing", "saw plans"), ("form_start", "started form"), ("faq_open", "opened FAQ"),
+            did += [t for k, t in (("saw_pricing", "saw plans"), ("check_done", "checked a product"), ("form_start", "started form"), ("faq_open", "opened FAQ"),
                                    ("pay_click", "clicked PAY")) if k in ev]
             did.append("SIGNED UP" if "signup" in ev else "no sign-up")
             did.append("2 min+" if "time_2m" in ev else "30 s+" if "time_30s" in ev else "under 30 s")

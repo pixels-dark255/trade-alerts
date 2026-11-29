@@ -362,14 +362,14 @@ from site_visits where first group by 1, 2, 3, 4, 5, 6 order by day desc, visits
 revoke all on traffic_daily, traffic_sources, traffic_pages, traffic_devices from anon, authenticated;
 
 -- =====================================================================================================
--- v24 (24 Nov 2026): engagement events (scroll depth, sections seen, form started, time on page), country,
+-- v24 (24 Nov 2026; check_done event added 29 Nov, v27): engagement events (scroll depth, sections seen, form started, time on page), country,
 -- and per-link codes (?ref=L055) so we see which outreach email led to a visit. Run AFTER v23. Safe to re-run.
 -- =====================================================================================================
 alter table site_visits add column if not exists country text;   -- 2-letter code from the database's network, never the IP
 drop policy if exists "public count visit" on site_visits;
 create policy "public count visit" on site_visits for insert to anon with check (
   visit ~ '^[a-z0-9]{8,20}$'
-  and event ~ '^(view|signup|pilot|pay_click|scroll_(25|50|75|100)|saw_(pricing|signup|faq)|form_start|faq_open|time_(30s|2m))$'
+  and event ~ '^(view|signup|pilot|pay_click|scroll_(25|50|75|100)|saw_(pricing|signup|faq)|form_start|faq_open|check_done|time_(30s|2m))$'
   and coalesce(length(path), 0) <= 200 and coalesce(length(ref), 0) <= 100 and coalesce(length(utm), 0) <= 60
   and coalesce(length(device), 0) <= 10 and coalesce(length(browser), 0) <= 20 and coalesce(length(os), 0) <= 20
   and coalesce(length(lang), 0) <= 10 and coalesce(length(tz), 0) <= 40);   -- country is always overwritten by the trigger
@@ -406,6 +406,7 @@ select day, visit,
        bool_or(event = 'saw_signup') as saw_signup_form,
        bool_or(event = 'form_start') as started_form,
        bool_or(event = 'faq_open') as opened_faq,
+       bool_or(event = 'check_done') as checked_product,
        case when bool_or(event = 'time_2m') then 120 when bool_or(event = 'time_30s') then 30 else 0 end as stayed_seconds,  -- at least
        bool_or(event = 'signup') as signed_up,
        bool_or(event = 'pay_click') as clicked_pay,
@@ -419,6 +420,7 @@ select day,
        count(*) filter (where max_scroll_pct >= 50) as scrolled_half,
        count(*) filter (where saw_pricing) as saw_plans,
        count(*) filter (where saw_signup_form) as saw_signup_form,
+       count(*) filter (where checked_product) as checked_product,
        count(*) filter (where started_form) as started_form,
        count(*) filter (where signed_up) as signed_up,
        count(*) filter (where clicked_pay) as clicked_pay,
