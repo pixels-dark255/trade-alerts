@@ -22,6 +22,9 @@ Read this {authority} {kind} and return ONLY a JSON object with these keys:
 For a Customs (CBIC) notification: say which duty changes (basic customs duty, IGST, anti-dumping, countervailing,
 safeguard, drawback, exchange rate, tariff value), for which goods and countries, from which date; take HS codes from the
 tariff item / heading columns. For an amendment that only cites serial numbers of another notification, say so plainly.
+Dates: an earlier notification, order or circular cannot be dated after this notice ({notice_date}). If the text shows
+such a date it is a typo in the source: leave that date out rather than repeat it. Future dates are fine only for what
+happens next (effective dates, validity end dates, deadlines).
 Never invent facts not in the text. If the text is only a title, say so in the summary.
 
 Number: {number}
@@ -68,6 +71,44 @@ def summarize(notice: dict, sectors: list[str], client=None, pdf: bytes | None =
                                  messages=[{"role": "user", "content": content}])
     data = normalise(_extract_json(msg.content[0].text), sectors)
     return drop_past_deadline(data, notice.get("notice_date"))
+
+
+MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
+PAST_CUE = re.compile(r"(?:notified|dated|issued|vide|earlier|previous(?:ly)?|originally|introduced|imposed)\b[^.]{0,60}?$", re.I)
+DATE_PATTERNS = (
+    re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*,?\s+(\d{4})", re.I),
+    re.compile(r"\b(\d{1,2})[./-](\d{1,2})[./-](\d{4})\b"),
+    re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b"),
+)
+
+
+def _iso(m: re.Match, i: int) -> str | None:
+    from datetime import date
+    g = m.groups()
+    try:
+        if i == 0:
+            return date(int(g[2]), MONTHS[g[1].lower()[:3]], int(g[0])).isoformat()
+        if i == 1:
+            return date(int(g[2]), int(g[1]), int(g[0])).isoformat()
+        return date(int(g[0]), int(g[1]), int(g[2])).isoformat()
+    except (ValueError, KeyError):
+        return None
+
+
+def suspicious_dates(data: dict, notice_date: str | None) -> list[str]:
+    """Dates in the summary that refer to the past ("notified on", "dated", "earlier") but fall after the notice's
+    own date: almost always a misread year or a typo in the source. Reported in the ops email for a human check."""
+    if not notice_date:
+        return []
+    nd, out = str(notice_date)[:10], []
+    for key in ("headline", "summary", "who_is_affected", "action_required"):
+        text = str(data.get(key) or "")
+        for i, pat in enumerate(DATE_PATTERNS):
+            for m in pat.finditer(text):
+                d = _iso(m, i)
+                if d and d > nd and PAST_CUE.search(text[:m.start()]):
+                    out.append(f"{key}: '{m.group(0)}' is after the notice date {nd}")
+    return out
 
 
 def drop_past_deadline(data: dict, notice_date: str | None) -> dict:

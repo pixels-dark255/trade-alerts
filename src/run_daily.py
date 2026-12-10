@@ -88,6 +88,9 @@ def collect(cfg, sectors, db, report, errors) -> list:
             if routine:    # exchange rates / tariff values: on the site, never emailed one by one
                 s.update(impact="low", hs_codes=[], sectors=[])
             n.update(summary=s, impact=s["impact"], hs_codes=s["hs_codes"], sectors=s["sectors"])
+            for warn in summarize.suspicious_dates(s, n.get("notice_date")):
+                errors.append(f"CHECK DATE in {n['authority']} {n.get('number') or ''}: {warn} "
+                              f"(page {digest.SITE_URL}/n/{n['id']}.html; fix the summary in Supabase if wrong)")
             db.insert_notice(n)
         except Exception as ex:
             errors.append(f"summarise {n['id']} ({n['title'][:50]}): {ex!r}")
