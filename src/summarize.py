@@ -19,6 +19,9 @@ Read this {authority} {kind} and return ONLY a JSON object with these keys:
 - "sectors": subset of {sectors}
 - "impact": "high" (new ban/restriction/duty/deadline), "medium" (procedure change, allocation), or "low" (corrigendum, info)
 - "headline_hi": the headline in simple Hindi
+For a Customs (CBIC) notification: say which duty changes (basic customs duty, IGST, anti-dumping, countervailing,
+safeguard, drawback, exchange rate, tariff value), for which goods and countries, from which date; take HS codes from the
+tariff item / heading columns. For an amendment that only cites serial numbers of another notification, say so plainly.
 Never invent facts not in the text. If the text is only a title, say so in the summary.
 
 Number: {number}

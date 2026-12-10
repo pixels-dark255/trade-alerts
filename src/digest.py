@@ -202,28 +202,28 @@ def render_welcome(sub: dict, notices: list[dict]) -> tuple[str, str]:
     """First email after sign-up: confirms the trial and shows the recent notices that match the subscriber's codes."""
     e = html.escape
     trial = bool(sub.get("trial"))
-    codes = ", ".join(sub.get("hs_prefixes") or []) or "all DGFT changes"
+    codes = ", ".join(sub.get("hs_prefixes") or []) or "all important changes"
     rows = "".join(
         f'<li style="margin:8px 0"><b>{e((n.get("summary") or {}).get("headline") or n["title"])}</b> '
         f'<span style="color:#555">({e(n.get("notice_date") or "")})</span><br>'
         f'{e((n.get("summary") or {}).get("action_required") or "")} '
         f'<a href="{SITE_URL}/n/{n["id"]}.html">Details</a></li>' for n in notices[:10])
-    lead = (f"Here are the DGFT changes from the last 90 days that touch your codes ({e(codes)}):"
-            if sub.get("hs_prefixes") else "Here are the most important DGFT changes from the last 90 days:")
+    lead = (f"Here are the trade rule changes from the last 90 days that touch your codes ({e(codes)}):"
+            if sub.get("hs_prefixes") else "Here are the most important trade rule changes from the last 90 days:")
     found = (f"<p>{lead}</p><ol>{rows}</ol>"
-             if rows else f"<p>No DGFT notice in the last 90 days touched your codes ({e(codes)}). That is normal: DGFT "
-                          "publishes irregularly. We will email you the same day one does.</p>")
+             if rows else f"<p>No notice in the last 90 days touched your codes ({e(codes)}). That is normal: notices are "
+                          "published irregularly. We will email you the same day one does.</p>")
     intro = (f"<p>Your <b>{TRIAL_DAYS}-day free trial</b> has started, until {e(str(sub.get('paid_until') or ''))}. "
-             "During the trial you get an email the same day a DGFT notice touches your HS codes. "
+             "During the trial you get an email the same day a new notice touches your HS codes. "
              "No card, nothing is charged. After the trial you move to the free weekly digest unless you choose a paid plan.</p>"
              if trial else
              (f"<p>Your <b>{e(plan_name(sub.get('plan')))} plan</b> is active until {e(str(sub.get('paid_until') or ''))}. "
-              "You get an email the same day a DGFT notice touches your HS codes.</p>"
+              "You get an email the same day a new notice touches your HS codes.</p>"
               + (f'<p><b>Practice Desk:</b> add your clients and their products here (private link): '
                  f'<a href="{SITE_URL}/clients.html?t={sub.get("unsubscribe_token", "")}">Manage your clients</a></p>'
                  if sub.get("plan") == "firm" else "")
               if sub.get("plan") in ("pro", "firm") and sub.get("paid_until")
-              else "<p>You are subscribed to the free weekly digest of important DGFT changes.</p>"))
+              else "<p>You are subscribed to the free weekly digest of important trade rule changes.</p>"))
     body = f"""<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto">
 <h2 style="margin-bottom:0">{e(SITE_NAME)}</h2><p>Namaste,</p>{intro}{found}
 <p style="font-size:13px;color:#555">Want different products or codes? Just reply to this email.</p>{email_footer(sub)}</div>"""

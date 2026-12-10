@@ -471,3 +471,15 @@ do $$ declare c text; begin
   end loop;
 end $$;
 alter table pilot_interest add constraint pilot_interest_offer_check check (offer in ('eodc', 'eudr', 'cbam', 'desk'));
+
+-- =====================================================================================================
+-- v29 (10 Dec 2026): Customs (CBIC). The collector remembers the last e-Gazette number it read, so it walks every
+-- gazette once and misses none. Server-side only (no public access). Safe to re-run.
+-- =====================================================================================================
+create table if not exists collector_state (
+  key        text primary key,
+  value      text not null,
+  updated_at timestamptz not null default now()
+);
+alter table collector_state enable row level security;
+revoke all on collector_state from anon, authenticated;

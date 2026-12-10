@@ -19,12 +19,28 @@ sources:
     type: html_table
     url: https://www.dgft.gov.in/CP/?opt=trade-notice
 
-  # --- Phase 2 (verify the URL works, then uncomment) ---
-  # - id: cbic_customs_tariff
-  #   authority: CBIC
-  #   kind: Customs Notification
-  #   type: html_table
-  #   url: <CBIC customs tariff notifications listing page>
+  # --- Customs (v29, Naman 9 Dec 2026: every central customs notification + circulars, nothing missed) ---
+  # CBIC tax portal lists (all five categories), then the e-Gazette cross-check walks every new gazette PDF.
+  - id: cbic_customs
+    authority: CBIC
+    kind: Customs Notification
+    type: cbic_customs
+    since_days: 60        # first run takes the last 60 days; after that only new ones
+    page_size: 50
+
+  - id: cbic_circulars
+    authority: CBIC
+    kind: Customs Circular
+    type: cbic_circulars
+    since_days: 60
+    page_size: 50
+
+  - id: egazette_customs
+    authority: CBIC
+    kind: Customs Notification
+    type: egazette_customs
+
+  # --- Later (verify the URL works, then uncomment) ---
   # - id: bis_qco
   #   authority: BIS
   #   kind: Quality Control Order

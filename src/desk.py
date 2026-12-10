@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 
 import legal
+import sitegen
 from sitegen import SITE_URL, _cfg_pricing, _inr, e, page
 
 
@@ -42,7 +43,7 @@ def body() -> str:
 .desk .btn{{font-size:16px}}</style>
 <div class="desk">
 <div class="page-h"><div class="eyebrow"><i></i>Sagarlekh Practice Desk</div>
-<h1>Every client. Every DGFT change. Every EO date.</h1>
+<h1>Every client. Every rule change. Every EO date.</h1>
 <p class="m" style="font-size:17px">For EXIM consultants, CAs and customs brokers.</p></div>
 <div class="card" id="signup"><h2 style="margin-top:0">Get a free 90-day check</h2>
 <form id="dk" autocomplete="on">
@@ -55,11 +56,11 @@ See the <a href="{SITE_URL}/data-terms.html">Data terms</a> and <a href="{SITE_U
 <div class="hp" aria-hidden="true"><label for="dk-web">Leave empty</label><input id="dk-web" name="website" tabindex="-1" autocomplete="off"></div>
 <button class="btn">Get a free 90-day check</button>
 <div id="dk-msg" role="status" aria-live="polite"></div></form>
-<p class="m">We email the check within 48 hours. Every item links the official DGFT PDF.</p></div>
+<p class="m">We email the check within 48 hours. Every item links the official PDF.</p></div>
 {plan_box()}
 <p class="m"><a href="{SITE_URL}/data-terms.html">Data terms for firms</a>: product names only, never client names; nothing shared;
 not used to train AI; deleted within 7 days on request; Excel export any time.</p>
-<p class="m">DGFT only. Customs notifications are not covered.</p>
+<p class="m">{e(sitegen.scope_line())} Port public notices are not covered.</p>
 <p class="m">Made in Jaipur by Naman Singhal · <a href="mailto:{mail}">{mail}</a></p>
 </div>
 <script>(function(){{const C={cfg};
@@ -78,6 +79,6 @@ def build(root: str | Path = "public") -> list[str]:
     d = Path(root) / "desk"
     d.mkdir(parents=True, exist_ok=True)
     (d / "index.html").write_text(page("Practice Desk for EXIM consultants, CAs and customs brokers | Sagarlekh", body(),
-                                       "Every client, every DGFT change, every export-obligation date. Free 90-day check."),
+                                       "Every client, every rule change, every export-obligation date. Free 90-day check."),
                                   encoding="utf-8")
     return ["desk/index.html"]

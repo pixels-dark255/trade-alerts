@@ -21,6 +21,20 @@ class DB:
         r.raise_for_status()
         return {row["id"] for row in r.json()}
 
+    def get_state(self, key: str) -> str | None:
+        r = self.c.get("/collector_state", params={"select": "value", "key": f"eq.{key}"})
+        return r.json()[0]["value"] if r.status_code == 200 and r.json() else None
+
+    def set_state(self, key: str, value: str) -> None:
+        r = self.c.post("/collector_state", params={"on_conflict": "key"}, json={"key": key, "value": value},
+                        headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+        r.raise_for_status()
+
+    def numbers_for(self, authority: str, limit: int = 2000) -> list[str]:
+        r = self.c.get("/notices", params={"select": "number", "authority": f"eq.{authority}", "limit": limit,
+                                            "order": "notice_date.desc.nullslast"})
+        return [x["number"] for x in r.json() if x.get("number")] if r.status_code == 200 else []
+
     def insert_notice(self, n: dict) -> None:
         r = self.c.post("/notices", json=n, headers={"Prefer": "resolution=ignore-duplicates"})
         r.raise_for_status()

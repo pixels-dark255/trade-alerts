@@ -15,7 +15,7 @@ import shutil
 from pathlib import Path
 
 import legal
-from digest import SITE_NAME, SITE_URL, calendar_links, ics_text, rank
+from digest import IMPACT_ORDER, SITE_NAME, SITE_URL, calendar_links, ics_text, rank
 
 e = html.escape
 
@@ -35,12 +35,13 @@ ICON = {
 }
 
 
-def icon(name: str, size: int = 22, color: str = "#1f6feb") -> str:
+def icon(name: str, size: int = 22, color: str = "currentColor") -> str:
     return (f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="1.75" '
             f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{ICON[name]}</svg>')
 
 
-FONTS = f'<link rel="stylesheet" href="{SITE_URL}/assets/fonts/fonts.css">'
+FONTS = (f'<link rel="stylesheet" href="{SITE_URL}/assets/fonts/fonts.css">'
+         f'<link rel="stylesheet" href="{SITE_URL}/assets/site.css">')
 
 CSS = """:root{--ink:#0f2a4a;--teal:#1a5fd0;--gold:#1a5fd0;--shallow:#E3EDFD;--paper:#F6F8FB;--line:#E3E8EF;--slate:#4F5F73;
 --sans:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;--mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;--deva:'Tiro Devanagari Hindi','Noto Sans Devanagari',serif}
@@ -122,7 +123,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,select:focus-visible,
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}"""
 
 
-def brand_link(dark: bool = True) -> str:
+def brand_link(dark: bool = False) -> str:
     logo = "sagarlekh-lockup-on-navy.svg" if dark else "sagarlekh-lockup.svg"
     return (f'<a class="brand" href="{SITE_URL}/" aria-label="Sagarlekh home">'
             f'<img src="{SITE_URL}/assets/{logo}" alt="Sagarlekh by DharaLabs" width="165" height="40"></a>')
@@ -133,17 +134,15 @@ def _tg() -> str:
 
 
 def page(title: str, body: str, desc: str = "") -> str:
-    tg = _tg()
-    tg_link = f'<a href="https://t.me/{e(tg)}">Telegram</a>' if tg else ""
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title>
-<meta name="description" content="{e(desc)}"><meta name="theme-color" content="#0f2a4a">
+<meta name="description" content="{e(desc)}">
 <meta http-equiv="Content-Security-Policy" content="{csp()}"><meta name="referrer" content="strict-origin-when-cross-origin">
-<link rel="icon" href="{SITE_URL}/assets/favicon.svg" type="image/svg+xml"><link rel="icon" href="{SITE_URL}/assets/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="{SITE_URL}/assets/apple-touch-icon.png">{FONTS}<style>{CSS}</style></head><body>
+<link rel="icon" href="{SITE_URL}/assets/favicon.svg" type="image/svg+xml"><link rel="icon" href="{SITE_URL}/assets/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="{SITE_URL}/assets/apple-touch-icon.png">{FONTS}</head><body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="nav"><div class="w">{brand_link()}
-<nav><a href="{SITE_URL}/alerts.html">All alerts</a><a href="{SITE_URL}/brief.html">Weekly brief</a><a href="{SITE_URL}/#pricing">Plans</a><a href="{SITE_URL}/desk/">For consultants</a><a href="{SITE_URL}/#faq">FAQ</a>{tg_link}
-<a class="btn" href="{SITE_URL}/#signup">Free trial</a></nav></div></header>
+<nav aria-label="Main"><a href="{SITE_URL}/alerts.html">Alerts</a><a href="{SITE_URL}/brief.html">Weekly brief</a><a href="{SITE_URL}/#pricing">Plans</a><a href="{SITE_URL}/desk/">For consultants</a>
+<a class="btn" href="{SITE_URL}/#check">Check your product</a></nav></div></header>
 <main class="w" id="main" tabindex="-1">{body}</main>{tracker()}
 <footer><div class="w"><div>{brand_link()}
 <p>Summaries are AI-generated from official notices for information only. Always verify with the official text. Not legal advice.</p>
@@ -194,7 +193,7 @@ def csp() -> str:
 
 def business_line() -> str:
     c = legal.cfg()
-    return (f"{e(c['company'])}, {e(c['address'] or c['city'])} · "
+    return (f"{e(c['company'])}, {e(c['address'] or c['city'])}<br>"
             f'<a href="mailto:{e(c["email"])}">{e(c["email"])}</a>')
 
 
@@ -209,11 +208,12 @@ def footer_links() -> str:
     links = [f'<a href="{SITE_URL}/{f}">{t}</a>' for f, t in
              (("privacy.html", "Privacy"), ("terms.html", "Terms"), ("refund.html", "Refunds"), ("cookies.html", "Cookies"),
               ("contact.html", "Contact"), ("your-data.html", "Your data"), ("data-terms.html", "Data terms"),
-              ("desk/", "Practice Desk"))]
+              ("desk/", "Practice Desk"), ("alerts.html", "All alerts"), ("brief.html", "Weekly brief"))]
     if tg:
         links.append(f'<a href="https://t.me/{e(tg)}">Telegram</a>')
     company = e(os.getenv("LEGAL_NAME") or "DharaLabs")
-    return " · ".join(links) + f"<br><br>© {company}"
+    return ('<nav aria-label="Footer"><ul>' + "".join(f"<li>{x}</li>" for x in links) + "</ul></nav>"
+            + f'<p class="m">© {company}</p>')
 
 
 IMPACT_LABEL = {"high": "High impact", "medium": "Medium impact", "low": "Low impact"}
@@ -343,7 +343,7 @@ def pricing() -> str:
     cmp = cfg.get("compare") or {}
     th = "".join(f"<th>{e(h)}</th>" for h in cmp.get("header", []))
     trs = "".join("<tr>" + "".join(f"<td>{e(c)}</td>" for c in r) + "</tr>" for r in cmp.get("rows", []))
-    faq = "".join(f'<details class="card faq"><summary>{e(x["q"])}</summary><p>{e(x["a"])}</p></details>'
+    faq = "".join(f'<details class="card faq"><summary>{e(x["q"])}</summary><p>{e(x["a"].replace("{scope}", scope_line()))}</p></details>'
                   for x in cfg.get("faq", []))
     return f"""<h2 id="pricing">Plans</h2><p class="lead">{e(cfg.get('intro', ''))}</p>
 <div class="grid plans">{''.join(cards)}</div>
@@ -353,8 +353,86 @@ def pricing() -> str:
 <p class="m">{e(cfg.get('disclaimer', ''))}</p>"""
 
 
+HOME_FAQ = ("How accurate are the alerts?", "Is this legal or tax advice?", "When do alerts arrive?",
+            "Which sources do you cover?", "Can I cancel or get a refund?")
+
+
+COVERS = "DGFT"          # becomes "DGFT and Customs" once CBIC notices are in the data (set in build)
+
+
+def covers(notices: list[dict]) -> str:
+    global COVERS
+    COVERS = "DGFT and Customs" if any(n.get("authority") == "CBIC" for n in notices) else "DGFT"
+    return COVERS
+
+
+def scope_line() -> str:
+    return ("DGFT notifications, public notices and trade notices, plus all central CBIC customs notifications and circulars."
+            if COVERS != "DGFT" else "DGFT notifications, public notices and trade notices. Customs notifications: coming.")
+
+
+def home_page(notices: list[dict]) -> str:
+    """Home (v28, Hallmark redesign, theme Coral): the product check is the hero; the three changes that matter now;
+    a 2-field sign-up; the two plans with the price on the board; five questions."""
+    import checker
+    from datetime import date, timedelta
+    import ig
+    ok = [n for n in notices if n.get("summary")]
+    newest = sorted(ok, key=lambda n: str(n.get("notice_date") or ""), reverse=True)
+    cut = (date.today() - timedelta(days=45)).isoformat()
+    recent = [n for n in newest if str(n.get("notice_date") or "") >= cut] or newest[:12]
+    three = sorted(recent, key=lambda n: (IMPACT_ORDER.get(n.get("impact"), 1), -int(str(n.get("notice_date") or "0").replace("-", "") or 0)))[:3]
+    hero_n = newest[0] if newest else None
+    hero_sheet = checker.sheet(hero_n, "home-hero", level=2) if hero_n else ""
+    cfg = _cfg_pricing()
+    plans = {p.get("name"): p for p in cfg.get("plans", [])}
+    free, desk = plans.get("Free") or {}, next((p for p in cfg.get("plans", []) if p.get("desk")), {})
+    feats = lambda p: "".join(f'<li><span class="tick" aria-hidden="true">✓</span><span>{e(x["text"])}</span></li>' for x in p.get("features", []))
+    desk_box = ""
+    if desk.get("monthly"):
+        m, y = desk["monthly"], desk["yearly"]
+        desk_box = f"""<div class="board"><p class="plan">{e(desk['name'])}</p><p class="m">{e(desk.get('for', ''))}</p>
+<p class="price">₹{_inr(m['price'])} <span class="m">a month</span></p><p class="m">or ₹{_inr(y['price'])} a year</p>
+<ul class="feats">{feats(desk)}</ul>
+<div class="ctas"><a class="btn ghost" href="{SITE_URL}/desk/?ref=home">Get a free 90-day check</a>
+<a class="btn" href="{e(m['url'])}">Pay monthly</a><a class="btn" href="{e(y['url'])}">Pay yearly</a></div>
+<p class="m">Plans never renew on their own. <a href="{SITE_URL}/data-terms.html">Data terms</a></p></div>"""
+    faq = "".join(f'<details class="card faq"><summary>{e(x["q"])}</summary><p>{e(x["a"].replace("{scope}", scope_line()))}</p></details>'
+                  for x in cfg.get("faq", []) if x["q"] in HOME_FAQ)
+    return f"""<section class="hero desk" id="check" aria-labelledby="hero-h">
+<div><h1 id="hero-h">See which trade rules hit your product</h1>
+<p class="lead">{e(COVERS)} changes in plain English. Same day, free.</p>
+<form id="check-form" class="check" role="search"><label class="visually-hidden" for="check-prod">What do you export?</label>
+<input id="check-prod" name="products" required maxlength="200" autocomplete="off" placeholder="basmati rice, carpets, steel castings">
+<button class="btn" type="submit">Check my product</button></form></div>
+<div>{hero_sheet}</div></section>
+<section class="results" id="results" hidden aria-live="polite"><h2 id="results-h">Results</h2><div class="stack" id="results-stack"></div>
+<p class="also"><a href="#signup">Get the next one by email</a></p></section>
+<section aria-labelledby="three-h"><div class="section-h"><h2 id="three-h">Three changes that matter now</h2>
+<a href="{SITE_URL}/alerts.html?ref=home">All {len(ok)} alerts</a></div>
+<div class="three">{''.join(checker.sheet(n, 'home-three') for n in three)}</div></section>
+<section class="signup" id="signup" aria-labelledby="su-h"><div><h2 id="su-h">Get the next one by email</h2>
+<p class="lead">The same day a new notice touches your product. Free for 14 days, then a free weekly digest.</p>
+<p class="deva" lang="hi">आपके प्रोडक्ट पर कौन से नियम बदले, सरल भाषा में</p></div>
+<form id="su-form" class="card" autocomplete="on"><label class="l" for="su-prod">What do you export?</label>
+<input id="su-prod" name="products" maxlength="200" placeholder="basmati rice, carpets, steel castings">
+<label class="l" for="su-email">Your email</label>
+<input id="su-email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@yourfirm.in">
+<label class="m agree"><input type="checkbox" required> <span>I am 18 or older and agree to receive alert emails. I can unsubscribe anytime. See the <a href="{SITE_URL}/privacy.html">Privacy Policy</a>.</span></label>
+<div class="hp" aria-hidden="true"><label for="su-web">Leave empty</label><input id="su-web" name="website" tabindex="-1" autocomplete="off"></div>
+<button class="btn" type="submit">Send me free alerts</button><p class="m">No card. Unsubscribe any time.</p>
+<div id="su-msg" class="m" role="status" aria-live="polite"></div></form></section>
+<section id="pricing" aria-labelledby="pr-h"><div class="section-h"><h2 id="pr-h">Free for exporters. One plan for firms.</h2></div>
+<div class="plans"><div class="card"><p class="plan">{e(free.get('name', 'Free'))}</p><p class="m">{e(free.get('for', ''))}</p>
+<p class="price">₹0</p><ul class="feats">{feats(free)}</ul><div class="ctas"><a class="btn ghost" href="#check">Check your product</a></div></div>
+{desk_box}</div></section>
+<section id="faq" class="qa" aria-labelledby="faq-h"><div><h2 id="faq-h">Questions</h2>
+<p class="lead">Every alert links the official PDF. Anything else, write to <a href="mailto:{e(legal.cfg()['email'])}">{e(legal.cfg()['email'])}</a>.</p></div><div>{faq}</div></section>
+{checker.script(ig.recent_index(notices), _product_groups(), "home")}"""
+
+
 def trust() -> str:
-    items = (("doc", "From official sources", "DGFT notices, checked daily; every alert links the official notice"),
+    items = (("doc", "From official sources", "Government notices, checked daily; every alert links the official notice"),
              ("plain", "Written plainly", "What changed, who is affected, what to do"),
              ("hash", "Matched to your HS codes", "Only the changes that touch your products"),
              ("send", "Email or Telegram", "Wherever you read first"))
@@ -374,7 +452,7 @@ def alerts_page(notices: list[dict]) -> str:
                      f'data-t="{e(hay)}">{notice_card(n)}</div>')
     kopts = "".join(f'<option>{e(k)}</option>' for k in kinds)
     return f"""<div class="page-h"><div class="eyebrow"><i></i>Archive</div><h1>All alerts</h1>
-<p class="m" style="font-size:15px">Every DGFT notification, public notice and trade notice we have summarised, newest first.
+<p class="m" style="font-size:15px">Every {e(COVERS)} notice we have summarised, newest first.
 Want only the ones for your HS codes? <a href="{SITE_URL}/#signup">Subscribe free</a>.</p></div>
 <div class="card filters"><input id="q" type="search" aria-label="Search alerts" placeholder="Search by word, notice number or HS code (e.g. 3923)">
 <select id="fk" aria-label="Filter by notice type"><option value="">All types</option>{kopts}</select>
@@ -389,7 +467,8 @@ el.style.display=ok?'':'none';if(ok)n++;}});c.textContent=n+' alert'+(n===1?'':'
 q.addEventListener('input',run);fk.addEventListener('change',run);fi.addEventListener('change',run);}})();</script>"""
 
 
-def brief_text(notices: list[dict], since: str, title: str = "DGFT changes this week") -> str:
+def brief_text(notices: list[dict], since: str, title: str = "") -> str:
+    title = title or f"{COVERS} changes this week"
     """WhatsApp / newsletter-ready plain text. *bold* works in WhatsApp; harmless elsewhere."""
     lines = [f"*{title}* (since {since})", ""]
     for i, n in enumerate(notices, 1):
@@ -401,7 +480,7 @@ def brief_text(notices: list[dict], since: str, title: str = "DGFT changes this 
             lines.append(f"   Deadline: {s['deadline']}")
         lines.append(f"   {SITE_URL}/n/{n['id']}.html")
         lines.append("")
-    lines.append(f"Plain-English DGFT alerts matched to your products, free: {SITE_URL}")
+    lines.append(f"Plain-English {COVERS} alerts matched to your products, free: {SITE_URL}")
     return "\n".join(lines)
 
 
@@ -410,9 +489,9 @@ def brief_page(by_date: list[dict]) -> str:
     from datetime import date, timedelta
     since = (date.today() - timedelta(days=7)).isoformat()
     week = [n for n in by_date if (n.get("notice_date") or "") >= since]
-    head = "DGFT changes this week"
+    head = f"{COVERS} changes this week"
     if not week:
-        week, head = by_date[:5], "Latest DGFT changes"
+        week, head = by_date[:5], f"Latest {COVERS} changes"
         since = week[-1].get("notice_date") or since if week else since
     week = rank(week)[:8]
     txt = brief_text(week, since, head)
@@ -433,6 +512,7 @@ def build(notices: list[dict], sectors: list[str], out: str = "public") -> int:
     (root / "n").mkdir(parents=True, exist_ok=True)
     if ASSETS.is_dir():
         shutil.copytree(ASSETS, root / "assets", dirs_exist_ok=True)
+    covers(notices)
     ranked = rank([n for n in notices if n.get("summary")])
     for n in ranked:
         s = n["summary"]
@@ -454,23 +534,13 @@ def build(notices: list[dict], sectors: list[str], out: str = "public") -> int:
         title = f"{n['authority']} {n['kind']} {n.get('number') or ''}: {s.get('headline') or n['title']}"
         (root / "n" / f"{n['id']}.html").write_text(page(title[:110], body, s.get("summary", "")[:155]), encoding="utf-8")
     by_date = sorted(ranked, key=lambda n: n.get("notice_date") or "", reverse=True)
-    (root / "alerts.html").write_text(page(f"All DGFT alerts — {SITE_NAME}", alerts_page(by_date),
-                                           "Every DGFT notification, public notice and trade notice, explained in plain English."),
+    (root / "alerts.html").write_text(page(f"All {COVERS} alerts | {SITE_NAME}", alerts_page(by_date),
+                                           f"Every {COVERS} notice, explained in plain English."),
                                       encoding="utf-8")
-    (root / "brief.html").write_text(page(f"Weekly DGFT brief — {SITE_NAME}", brief_page(by_date),
-                                          "This week's DGFT changes in plain English, ready to forward."), encoding="utf-8")
-    tg = _tg()
-    tg_btn = f' <a class="btn ghost" href="https://t.me/{e(tg)}">Join on Telegram</a>' if tg else ""
-    home = f"""<section class="hero"><div>
-<div class="eyebrow"><i></i>DGFT notices · explained daily</div>
-<h1>India’s trade rules, written plainly. <span>Matched to your products.</span></h1>
-<p>We read every new DGFT notification, public notice and trade notice, explain it in plain English
-(with a Hindi line) and tell you what to do and by when — filtered to your HS codes.</p>
-<div><a class="btn" href="{SITE_URL}/alerts.html">See all alerts</a>{tg_btn}</div>
-<p class="deva" style="margin-top:28px;font-size:20px">सागरलेख — सरल भाषा में व्यापार नियम</p></div>
-<div>{signup_form(sectors)}</div></section>
-{WAVE}{trust()}{pricing()}"""
-    (root / "index.html").write_text(page(f"{SITE_NAME} — DGFT alerts for exporters", home,
+    (root / "brief.html").write_text(page(f"Weekly {COVERS} brief | {SITE_NAME}", brief_page(by_date),
+                                          f"This week's {COVERS} changes in plain English, ready to forward."), encoding="utf-8")
+    home = home_page(ranked)
+    (root / "index.html").write_text(page(f"{SITE_NAME}: {COVERS} rule changes for your product", home,
                                           "Plain-English alerts on DGFT notifications, public notices and trade notices for Indian exporters, matched to your HS codes."), encoding="utf-8")
     cfg = json.dumps({"url": os.getenv("SUPABASE_URL", ""), "key": os.getenv("SUPABASE_ANON_KEY", "")})
     (root / "unsubscribe.html").write_text(page("Unsubscribe", f"""<div class="page-h"><h1 id="uh">Unsubscribe</h1></div>

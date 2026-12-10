@@ -8,10 +8,10 @@ plans:
   - name: Free
     for: For exporters and importers
     features:
-      - {text: "Same-day alerts for your products for 14 days, then a free weekly digest of the most important DGFT changes"}
+      - {text: "Same-day alerts for your products for 14 days, then a free weekly digest of the most important changes"}
       - {text: "Daily public alerts on our Telegram channel"}
       - {text: "Full archive of plain-English notice pages on this site"}
-      - {text: "One-click \"add deadline to calendar\" on every notice page"}
+      - {text: "One-click “add deadline to calendar” on every notice page"}
 
   - name: Practice Desk
     key: firm
@@ -20,7 +20,7 @@ plans:
     monthly: {price: 999, url: "https://rzp.io/rzp/sagarlekh-desk-monthly"}
     yearly:  {price: 9990, url: "https://rzp.io/rzp/sagarlekh-desk-yearly"}
     features:
-      - {text: "Same-day DGFT alerts for up to 25 clients, each alert showing which client it affects"}
+      - {text: "Same-day alerts for up to 25 clients, each alert showing which client it affects"}
       - {text: "Export-obligation deadline sheet for up to 50 AA / EPCG licences (licence number, EO end date, bank guarantee date)"}
       - {text: "Email reminders 60, 30 and 7 days before each date, with the EODC closure document list"}
       - {text: "A monthly note: what changed for your clients, or that nothing did"}
@@ -29,7 +29,7 @@ plans:
 
 perks:
   - "Founding price: the first 10 firms that pay yearly keep Rs 9,990 a year for as long as they stay. This ends when 10 firms have joined or on 31 March 2027."
-  - "Start with a free 90-day check: tell us what your clients export (product names only) and we email you every DGFT change from the last 90 days that touched them, within 48 hours."
+  - "Start with a free 90-day check: tell us what your clients export (product names only) and we email you every rule change from the last 90 days that touched them, within 48 hours."
   - "7-day full refund on your first payment, no questions asked. Plans never renew or charge you automatically."
   - "Found a mistake in an alert? Tell us and we fix the page and tell everyone who received it."
 
@@ -60,12 +60,11 @@ faq:
       You can also pick a sector. Major procedural changes that affect all exporters go to everyone.
   - q: When do alerts arrive?
     a: >-
-      We check DGFT daily. Paid subscribers get an email the same day a notice touches their HS codes,
-      usually by 1 pm IST. DGFT publishes irregularly, so some weeks have no alerts. The free digest goes out once a week.
+      We check the official sources daily. Paid subscribers get an email the same day a notice touches their HS codes,
+      usually by 1 pm IST. Notices come irregularly, so some weeks have no alerts. The free digest goes out once a week.
   - q: Which sources do you cover?
     a: >-
-      DGFT notifications, public notices and trade notices. Customs (CBIC) notifications and BIS Quality
-      Control Orders are not covered.
+      {scope} BIS Quality Control Orders and port public notices are not covered.
   - q: How do I upgrade, and when does it start?
     a: >-
       Pay with the Practice Desk button and enter the same email you use with us. Your plan is usually
@@ -88,8 +87,8 @@ faq:
   - q: How does the free check work?
     a: >-
       On the Practice Desk page, tell us what your clients export (product names only, no client names) and your email.
-      Within 48 hours we email you every DGFT change from the last 90 days that touched those products, each with what
-      to do and a link to the official DGFT PDF. It is free and you are not signed up for anything.
+      Within 48 hours we email you every rule change from the last 90 days that touched those products, each with what
+      to do and a link to the official PDF. It is free and you are not signed up for anything.
   - q: What happens to my clients' data?
     a: >-
       We only need product names, and for the deadline sheet licence numbers and dates. Never your clients' names.

@@ -91,8 +91,8 @@ complain to the Data Protection Board of India.</p>
 <p>These terms apply when you use {c['brand']}, a service of <b>{c['company']}</b>, {c['address']}.
 By subscribing or paying you agree to them.</p>
 <h2>Who can use it</h2><p>The service is for businesses and professionals. You must be 18 or older.</p>
-<h2>The service</h2><p>We read public notices from Indian government sources (currently DGFT notifications, public notices and
-trade notices) and send short, plain-language, AI-generated summaries by email, on our Telegram channel and on this website.
+<h2>The service</h2><p>We read public notices from Indian government sources (DGFT notifications, public notices and
+trade notices, and central CBIC customs notifications and circulars as they are added) and send short, plain-language, AI-generated summaries by email, on our Telegram channel and on this website.
 Notices are published irregularly, so the number of alerts you receive varies.</p>
 <h2>Not legal or professional advice</h2><p>Summaries are for information only and can contain errors or omissions. Always
 read the official notice (linked on every alert) and consult a qualified professional before acting. We are not liable for

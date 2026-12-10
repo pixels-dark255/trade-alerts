@@ -82,9 +82,34 @@ def fetch(url: str, timeout: float = 45) -> httpx.Response:
         return r
 
 
+def get_json(url: str, params: dict | None = None, timeout: float = 45):
+    import customs
+    with httpx.Client(headers={**UA, **customs.JSON_HEADERS}, timeout=timeout, follow_redirects=True) as c:
+        r = c.get(url, params=params)
+        r.raise_for_status()
+        return r.json()
+
+
+def get_text(url: str) -> str:
+    return fetch(url).text
+
+
+def pdf_url_text(url: str) -> str:
+    """First pages' text of a PDF at `url`, '' if it is missing or not a PDF (used by the e-Gazette scan)."""
+    return pdf_text(fetch_pdf(url), max_chars=6000)
+
+
 def scrape_source(source: dict) -> list[dict]:
     if source["type"] == "html_table":
         return parse_table_page(fetch(source["url"]).text, source)
+    if source["type"] == "cbic_customs":
+        import customs
+        return customs.cbic_notices(source, get_json)
+    if source["type"] == "cbic_circulars":
+        import customs
+        return customs.cbic_circulars(source, get_json)
+    if source["type"] == "egazette_customs":
+        return []          # handled after the CBIC lists in run_daily.collect (needs what CBIC already listed)
     raise ValueError(f"unknown source type {source['type']}")
 
 

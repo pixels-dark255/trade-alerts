@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 import legal
+import sitegen
 from sitegen import SITE_URL, _product_groups, _tg, e, page
 
 EXAMPLE_ID = "ea828995f8961172"   # LIFT scheme, DGFT Trade Notice 36/2026-27 (17 Nov 2026)
@@ -71,16 +72,16 @@ def body(notices: list[dict]) -> str:
 .ig form input[type=email],.ig form input#ig-prod{{width:100%;font-size:17px}}.ig #ig-res a{{word-break:break-word}}.ig .btn{{width:100%;font-size:17px;margin-top:10px}}
 .ig-ex h2{{font-size:20px;margin:6px 0}}.ig .proof{{font-size:14px}}.ig .links a{{margin-right:14px}}</style>
 <div class="ig">
-<h1>Which DGFT rule changes hit your product?</h1>
-<p class="deva" lang="hi">आपके प्रोडक्ट पर कौन से DGFT नियम बदले? अभी देखिए।</p>
-<p>Type what you sell. See right now every DGFT change from the last 90 days that touched it, in plain English. Free, no sign-up.</p>
+<h1>Which trade rule changes hit your product?</h1>
+<p class="deva" lang="hi">आपके प्रोडक्ट पर कौन से नियम बदले? अभी देखिए।</p>
+<p>Type what you sell. See right now every {e(sitegen.COVERS)} change from the last 90 days that touched it, in plain English. Free, no sign-up.</p>
 <div class="card" id="check"><form id="igc" role="search">
 <label class="l" for="ig-prod">What do you sell?</label>
 <input id="ig-prod" name="products" required maxlength="200" placeholder="e.g. basmati rice, wooden handicrafts, steel castings">
 <button class="btn" type="submit">Check my product</button></form>
 <div id="ig-res" aria-live="polite"></div></div>
 <div class="card" id="signup" hidden><h2 style="margin-top:0;font-size:20px">Get the next change by email</h2>
-<p class="m">We email you the same day a new DGFT notice touches your product. Free for 14 days, then a free weekly digest.</p>
+<p class="m">We email you the same day a new notice touches your product. Free for 14 days, then a free weekly digest.</p>
 <form id="igf" autocomplete="on">
 <label class="l" for="ig-email">Your email</label>
 <input id="ig-email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com">
@@ -91,8 +92,8 @@ anytime. See the <a href="{SITE_URL}/privacy.html">Privacy Policy</a>.</span></l
 <p class="m">No card. Unsubscribe any time.</p>
 <div id="ig-msg" role="status" aria-live="polite"></div></form></div>
 {example_card(pick_example(notices))}
-<p class="proof m">{count}+ DGFT notices explained since Sep 2026 · Checked every day · Every alert links the official DGFT PDF</p>
-<p class="m">We cover DGFT notices. Customs duty and BIS rules: not yet.</p>
+<p class="proof m">{count}+ notices explained since Sep 2026. Checked every day. Every alert links the official PDF.</p>
+<p class="m">{e(sitegen.scope_line())} BIS rules: not yet.</p>
 <p class="links">{' · '.join(links)}</p>
 <p class="m">Made in Jaipur by Naman Singhal, Sagarlekh · <a href="mailto:{mail}">{mail}</a></p>
 </div>
@@ -111,8 +112,8 @@ document.getElementById('igc').onsubmit=ev=>{{ev.preventDefault();const q=prod.v
  const all=N.filter(n=>n.all&&!hit.includes(n)).slice(0,3);
  let h='';
  if(!k.length)h='<p>We could not match <b>'+esc(q)+'</b> to HS codes yet. Try a simpler word (e.g. rice, carpets, steel) or type an HS code like 1006.</p>';
- else if(hit.length)h='<p><b>'+hit.length+' DGFT change'+(hit.length>1?'s':'')+' in the last 90 days touched '+esc(q)+'</b> (HS '+esc(k.slice(0,6).join(', '))+(k.length>6?' …':'')+'):</p>'+hit.slice(0,8).map(n=>card(n,'')).join('');
- else h='<p>No DGFT change in the last 90 days touched <b>'+esc(q)+'</b> (HS '+esc(k.slice(0,6).join(', '))+'). That is normal: DGFT publishes irregularly.</p>';
+ else if(hit.length)h='<p><b>'+hit.length+' rule change'+(hit.length>1?'s':'')+' in the last 90 days touched '+esc(q)+'</b> (HS '+esc(k.slice(0,6).join(', '))+(k.length>6?' …':'')+'):</p>'+hit.slice(0,8).map(n=>card(n,'')).join('');
+ else h='<p>No rule change in the last 90 days touched <b>'+esc(q)+'</b> (HS '+esc(k.slice(0,6).join(', '))+'). That is normal: notices come irregularly.</p>';
  if(all.length)h+='<p class="m" style="margin-top:14px">Changes for all exporters:</p>'+all.map(n=>card(n,'all exporters')).join('');
  res.innerHTML=h;sign.hidden=false;window.slTrack&&window.slTrack('check_done');}};
 document.getElementById('igf').onsubmit=async ev=>{{ev.preventDefault();const f=ev.target,m=document.getElementById('ig-msg');
@@ -120,7 +121,7 @@ if(f.website.value){{m.textContent='Thank you.';return;}}m.textContent='Saving�
 const body={{email:f.email.value.trim().toLowerCase(),products:prod.value.trim().slice(0,200),hs_prefixes:codesFor(prod.value),source:'ig'}};
 try{{const r=await fetch(C.url+'/rest/v1/subscribers',{{method:'POST',headers:{{apikey:C.key,Authorization:'Bearer '+C.key,
 'Content-Type':'application/json',Prefer:'return=minimal'}},body:JSON.stringify(body)}});
-if(r.ok||r.status===409){{m.textContent='Done. Within 24 hours you get a welcome email with the recent DGFT notices for your product. (If this email was already subscribed, nothing changes.)';
+if(r.ok||r.status===409){{m.textContent='Done. Within 24 hours you get a welcome email with the recent notices for your product. (If this email was already subscribed, nothing changes.)';
 f.reset();window.slTrack&&window.slTrack('signup');}}
 else m.textContent='Something went wrong. Please try again or write to {mail}.';}}catch(_){{m.textContent='Network error. Please try again.';}}}};}})();</script>"""
 
@@ -128,8 +129,8 @@ else m.textContent='Something went wrong. Please try again or write to {mail}.';
 def build(root: str | Path = "public", notices: list[dict] | None = None) -> list[str]:
     d = Path(root) / "ig"
     d.mkdir(parents=True, exist_ok=True)
-    html = page("Which DGFT rule changes hit your product? | Sagarlekh", body(notices or []),
-                "Plain-English DGFT alerts for your product, with a Hindi line. Free.")
+    html = page("Which trade rule changes hit your product? | Sagarlekh", body(notices or []),
+                "Plain-English alerts on trade rule changes for your product, with a Hindi line. Free.")
     html = html.replace('<meta name="description"', '<meta name="robots" content="noindex,nofollow"><meta name="description"', 1)
     (d / "index.html").write_text(html, encoding="utf-8")
     return ["ig/index.html"]

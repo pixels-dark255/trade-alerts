@@ -59,6 +59,21 @@ def collect(cfg, sectors, db, report, errors) -> list:
             found += rows
         except Exception as ex:
             errors.append(f"{src['id']}: {ex!r}")
+    # 1b. Customs cross-check: walk every new e-Gazette PDF; add any customs notification CBIC has not listed yet
+    if any(s.get("type") == "egazette_customs" for s in cfg["sources"]):
+        try:
+            import customs
+            known = {customs.norm_number(x) for x in db.numbers_for("CBIC")}
+            known |= {customs.norm_number(n["number"]) for n in found if n.get("authority") == "CBIC"}
+            last = db.get_state("egazette_last_id")
+            extra, top, lines = customs.egazette_scan(scrape.get_text, scrape.pdf_url_text,
+                                                      int(last) if last else None, known)
+            report.extend(lines)
+            found += extra
+            if top and not DRY:
+                db.set_state("egazette_last_id", str(top))
+        except Exception as ex:
+            errors.append(f"egazette_customs: {ex!r}")
     seen = db.existing_ids([n["id"] for n in found])
     new = [n for n in found if n["id"] not in seen][:MAX_NEW]
     report.append(f"new notices: {len(new)}")
@@ -68,7 +83,10 @@ def collect(cfg, sectors, db, report, errors) -> list:
         try:
             pdf = scrape.fetch_pdf(n["url"]) if n.get("url") else None
             n["raw_text"] = scrape.pdf_text(pdf)
+            routine = n.pop("_routine", False)
             s = summarize.summarize(n, sectors, pdf=pdf)
+            if routine:    # exchange rates / tariff values: on the site, never emailed one by one
+                s.update(impact="low", hs_codes=[], sectors=[])
             n.update(summary=s, impact=s["impact"], hs_codes=s["hs_codes"], sectors=s["sectors"])
             db.insert_notice(n)
         except Exception as ex:
