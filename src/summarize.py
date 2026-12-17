@@ -74,7 +74,7 @@ def summarize(notice: dict, sectors: list[str], client=None, pdf: bytes | None =
 
 
 MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
-PAST_CUE = re.compile(r"(?:notified|dated|issued|vide|earlier|previous(?:ly)?|originally|introduced|imposed)\b[^.]{0,60}?$", re.I)
+PAST_CUE = re.compile(r"(?:notified\s+on|dated|issued\s+on|published\s+on|introduced\s+on|imposed\s+on)\s*(?:the\s+)?$", re.I)
 DATE_PATTERNS = (
     re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*,?\s+(\d{4})", re.I),
     re.compile(r"\b(\d{1,2})[./-](\d{1,2})[./-](\d{4})\b"),

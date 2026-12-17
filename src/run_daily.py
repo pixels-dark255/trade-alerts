@@ -53,8 +53,9 @@ def collect(cfg, sectors, db, report, errors) -> list:
     for src in cfg["sources"]:
         try:
             rows = scrape.scrape_source(src)
-            report.append(f"{src['id']}: {len(rows)} rows on page")
-            if not rows:
+            if src.get("type") != "egazette_customs":
+                report.append(f"{src['id']}: {len(rows)} rows on page")
+            if not rows and src.get("type") != "egazette_customs":   # e-Gazette rows are added in step 1b
                 errors.append(f"{src['id']}: page parsed but 0 rows — layout may have changed")
             found += rows
         except Exception as ex:

@@ -10,6 +10,12 @@ from urllib.parse import urljoin
 import httpx
 from bs4 import BeautifulSoup
 
+try:  # Government sites (CBIC, e-Gazette) often send an incomplete certificate chain. The operating system's
+    import truststore  # trust store fills the gap the way a browser does; certificate checks stay fully on.
+    truststore.inject_into_ssl()
+except Exception:  # truststore not installed: fall back to Python's default certificates
+    pass
+
 UA = {"User-Agent": "Mozilla/5.0 (TradeAlerts bot; contact via website)"}
 DATE_RE = re.compile(r"\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b")
 NUM_RE = re.compile(r"\b\d{1,3}\s*/\s*\d{4}(?:-\d{2,4})?\b")
