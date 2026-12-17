@@ -72,13 +72,26 @@ def cbic_notices(source: dict, get_json, today: date | None = None) -> list[dict
     """All customs notifications (every category) dated within `since_days`, from the CBIC portal lists."""
     today = today or date.today()
     since = (today - timedelta(days=int(source.get("since_days", 60)))).isoformat()
-    size = int(source.get("page_size", 50))
-    out = []
+    size = int(source.get("page_size", 10))       # the portal's own pages ask for 10; size 50 returned HTTP 500
+    out, failed = [], []
     for cat, kind in CATEGORIES.items():
         for y in _years(today):
-            rows = get_json(f"{CBIC}/api/cbic-notification-msts/fetchNotificationByYearAndCategory",
-                            {"year": y, "page": 0, "size": size, "taxId": CUSTOMS_TAX_ID, "category": cat})
-            out += rows_to_notices(rows, source, kind, since)
+            for page in range(int(source.get("max_pages", 8))):
+                try:
+                    rows = get_json(f"{CBIC}/api/cbic-notification-msts/fetchNotificationByYearAndCategory",
+                                    {"year": y, "page": page, "size": size, "taxId": CUSTOMS_TAX_ID, "category": cat})
+                except Exception as ex:          # one category failing must not hide the others
+                    failed.append(f"{cat} {y} p{page}: {ex!r}"[:160])
+                    break
+                rows = rows if isinstance(rows, list) else []
+                out += rows_to_notices(rows, source, kind, since)
+                oldest = min((str(r.get("notificationDt") or "")[:10] for r in rows), default="")
+                if len(rows) < size or (oldest and oldest < since):
+                    break                         # last page, or already past the 60-day window
+    if failed and not out:
+        raise RuntimeError("; ".join(failed))
+    for f in failed:
+        out.append({"_error": f})
     return out
 
 

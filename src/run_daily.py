@@ -53,6 +53,9 @@ def collect(cfg, sectors, db, report, errors) -> list:
     for src in cfg["sources"]:
         try:
             rows = scrape.scrape_source(src)
+            for bad in [r for r in rows if "_error" in r]:
+                errors.append(f"{src['id']}: {bad['_error']}")
+            rows = [r for r in rows if "_error" not in r]
             if src.get("type") != "egazette_customs":
                 report.append(f"{src['id']}: {len(rows)} rows on page")
             if not rows and src.get("type") != "egazette_customs":   # e-Gazette rows are added in step 1b
@@ -75,6 +78,13 @@ def collect(cfg, sectors, db, report, errors) -> list:
                 db.set_state("egazette_last_id", str(top))
         except Exception as ex:
             errors.append(f"egazette_customs: {ex!r}")
+    try:
+        import customs
+        stored = {customs.norm_number(x) for x in db.numbers_for("CBIC")}
+        found = [n for n in found if n.get("authority") != "CBIC" or n.get("source") == "egazette_customs"
+                 or customs.norm_number(n.get("number", "")) not in stored]
+    except Exception as ex:
+        errors.append(f"customs dedupe: {ex!r}")
     seen = db.existing_ids([n["id"] for n in found])
     new = [n for n in found if n["id"] not in seen][:MAX_NEW]
     report.append(f"new notices: {len(new)}")

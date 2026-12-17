@@ -62,3 +62,18 @@ def test_egazette_scan_adds_only_missing():
     assert top == 271003 and [n["number"] for n in found] == ["86/2026-Customs (N.T.)"]
     assert found[0]["notice_date"] == "2026-12-05" and found[0]["url"].endswith("/271002.pdf")
     assert "scanned 3 gazettes" in lines[0]
+
+
+def test_pages_and_partial_failure():
+    calls = []
+    def gj(url, p):
+        calls.append((p["category"], p["page"]))
+        if p["category"] == "CVD":
+            raise RuntimeError("HTTP 500")
+        if p["category"] == "Tariff":
+            return [dict(ROW, notificationNo=f"{40-i-p['page']*10}/2026-Customs") for i in range(10)] if p["page"] < 2 else []
+        return []
+    out = customs.cbic_notices({"id": "cbic_customs", "page_size": 10}, gj, today=date(2026, 12, 10))
+    assert ("Tariff", 1) in calls and ("Tariff", 2) in calls            # paged until a short page
+    assert any("_error" in n for n in out)                              # CVD failure reported, others kept
+    assert len([n for n in out if "number" in n]) == 20
