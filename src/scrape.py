@@ -121,13 +121,16 @@ def scrape_source(source: dict) -> list[dict]:
 
 def fetch_pdf(url: str, max_bytes: int = 15_000_000) -> bytes | None:
     """Download a notice PDF (spaces in DGFT file names are URL-encoded)."""
-    try:
-        r = fetch(url.replace(" ", "%20"))
-        if b"%PDF" not in r.content[:1024] or len(r.content) > max_bytes:
-            return None
-        return r.content
-    except Exception:
-        return None
+    for attempt in (1, 2):                 # government servers sometimes drop the first request
+        try:
+            r = fetch(url.replace(" ", "%20"), timeout=90)
+            if b"%PDF" not in r.content[:1024] or len(r.content) > max_bytes:
+                return None
+            return r.content
+        except Exception:
+            if attempt == 2:
+                return None
+    return None
 
 
 def pdf_text(pdf: bytes | None, max_chars: int = 8000) -> str:

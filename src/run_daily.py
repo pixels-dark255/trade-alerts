@@ -95,6 +95,8 @@ def collect(cfg, sectors, db, report, errors) -> list:
             pdf = scrape.fetch_pdf(n["url"]) if n.get("url") else None
             n["raw_text"] = scrape.pdf_text(pdf)
             routine = n.pop("_routine", False)
+            if n.get("url") and not pdf:
+                errors.append(f"NO PDF read for {n['authority']} {n.get('number') or ''} ({n['url']}): summary is from the title only")
             s = summarize.summarize(n, sectors, pdf=pdf)
             if routine:    # exchange rates / tariff values: on the site, never emailed one by one
                 s.update(impact="low", hs_codes=[], sectors=[])

@@ -128,6 +128,10 @@ def gazette_customs(text: str) -> list[tuple[str, str]]:
         return []
     out = []
     for m in GAZ_NUM.finditer(text):
+        # Only the notification's own number: in the Gazette it is followed by "G.S.R. ...(E)" within a few words.
+        # Numbers of earlier notifications it amends ("notification No. 13/2026-Customs (ADD), dated ...") are skipped.
+        if not re.match(r"[\s,.:;—–-]{0,12}(?:dated\s+[^.]{0,40}?)?G\.?\s*S\.?\s*R\.?", text[m.end():m.end() + 80], re.I):
+            continue
         num = re.sub(r"\s+", " ", m.group(1)).replace(" / ", "/").replace(" -", "-").replace("- ", "-").replace("–", "-")
         low = num.lower()
         kind = ("Customs Notification (N.T.)" if "n.t" in low or "(nt" in low else

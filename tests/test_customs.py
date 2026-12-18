@@ -41,7 +41,7 @@ def test_circulars():
 
 GAZ = """THE GAZETTE OF INDIA : EXTRAORDINARY MINISTRY OF FINANCE (Department of Revenue) NOTIFICATION
 New Delhi, the 5th December, 2026 No. 32/2026-Customs (ADD) G.S.R. 812(E).— Whereas the designated authority has initiated
-an anti-circumvention investigation on Chlorinated Polyvinyl Chloride Resin. No. 86/2026 - Customs (N.T.)"""
+an anti-circumvention investigation on Chlorinated Polyvinyl Chloride Resin. No. 86/2026 - Customs (N.T.) G.S.R. 813(E).— Rate of exchange. It amends notification No. 13/2026-Customs (ADD), dated the 2nd April, 2026."""
 
 
 def test_gazette_parse():
@@ -77,3 +77,8 @@ def test_pages_and_partial_failure():
     assert ("Tariff", 1) in calls and ("Tariff", 2) in calls            # paged until a short page
     assert any("_error" in n for n in out)                              # CVD failure reported, others kept
     assert len([n for n in out if "number" in n]) == 20
+
+
+def test_gazette_skips_amended_notification_numbers():
+    nums = [n for n, _ in customs.gazette_customs(GAZ)]
+    assert "13/2026-Customs (ADD)" not in nums and "32/2026-Customs (ADD)" in nums
